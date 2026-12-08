@@ -60,7 +60,7 @@ export const shouldAppendNotice = (payload: PushMessagePayload) => {
   return MESSAGE_CENTER_TYPES.has(payload.type ?? PUSH_MESSAGE_TYPE.MESSAGE);
 };
 
-export const resolveNoticeGroup = (payload: PushMessagePayload) => {
+export const resolveNoticeGroup = (payload: Pick<PushMessagePayload, 'type' | 'source'>) => {
   if (payload.type === PUSH_MESSAGE_TYPE.NOTICE || payload.source === PUSH_MESSAGE_SOURCE.NOTICE) {
     return NOTICE_GROUP.NOTICE;
   }

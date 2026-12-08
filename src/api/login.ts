@@ -1,6 +1,7 @@
 import type { UserInfo } from '@/api/system/user/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import { closePush } from '@/utils/push';
+import { useNoticeStore } from '@/store/modules/notice';
 import request from '@/utils/request';
 import type { LoginData, LoginResult, VerifyCodeResult } from './types';
 
@@ -53,6 +54,7 @@ export function register(data: any) {
  */
 export function logout() {
   closePush();
+  useNoticeStore().clearNotice();
   if (
     import.meta.env.VITE_APP_MESSAGE_ENABLED === 'true' &&
     import.meta.env.VITE_APP_MESSAGE_TRANSPORT.toLowerCase() === 'sse'

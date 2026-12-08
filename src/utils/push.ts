@@ -3,9 +3,7 @@ import { ElNotification } from 'element-plus';
 import type { MessageVO } from '@/api/system/message/types';
 import { getMessageBox } from '@/api/system/message';
 import { useNoticeStore } from '@/store/modules/notice';
-import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
-import { isMessageRead } from '@/utils/message-read';
 import { parsePushMessage, resolveNoticeGroup, resolveNoticeTitle, shouldAppendNotice } from '@/utils/push-message';
 
 let closePushConnection: (() => void) | undefined;
@@ -13,6 +11,7 @@ let stopPushWatchers: Array<() => void> = [];
 const KICKED_MESSAGE = 'kicked';
 let pushKicked = false;
 let resumePushTimer: ReturnType<typeof setTimeout> | undefined;
+let connectionGeneration = 0;
 
 const formatNoticeTime = (timestamp?: number | string) => {
   const time = timestamp ? new Date(timestamp) : new Date();
@@ -24,22 +23,11 @@ const appendNotice = (raw: string) => {
   if (!shouldAppendNotice(payload)) {
     return;
   }
-  const userId = useUserStore().userId;
   const title = resolveNoticeTitle(payload);
-  useNoticeStore().addNotice({
-    messageId: payload.messageId,
-    title,
-    category: resolveNoticeGroup(payload),
-    type: payload.type,
-    source: payload.source,
-    message: payload.message ?? '',
-    content: payload.data?.noticeContent,
-    data: payload.data,
-    path: payload.path,
-    read: isMessageRead(userId, payload.messageId),
-    timestamp: payload.timestamp ?? Date.now(),
-    time: formatNoticeTime(payload.timestamp)
-  });
+  if (payload.messageId != null && payload.source !== 'llm') {
+    // 从服务端刷新计数，避免推送与并发查询重复计数或展示非接收人的消息。
+    void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
+  }
   ElNotification({
     title,
     message: payload.message ?? '',
@@ -58,7 +46,6 @@ const handlePushMessage = (raw: string) => {
 };
 
 const toNoticeItem = (item: MessageVO) => {
-  const userId = useUserStore().userId;
   const timestamp = item.createTime ? new Date(item.createTime).getTime() : Date.now();
   return {
     messageId: item.messageId,
@@ -70,7 +57,7 @@ const toNoticeItem = (item: MessageVO) => {
     content: item.content,
     data: item.data ?? null,
     path: item.path,
-    read: isMessageRead(userId, item.messageId),
+    read: false,
     timestamp,
     time: formatNoticeTime(timestamp)
   };
@@ -86,7 +73,7 @@ const buildWsUrl = (path: string) => {
 };
 
 const initSsePush = (url: string) => {
-  const { data, error, close } = useEventSource(url, [], {
+  const { data, error, status, close } = useEventSource(url, [], {
     autoReconnect: {
       retries: 5,
       delay: 5000,
@@ -107,7 +94,12 @@ const initSsePush = (url: string) => {
     handlePushMessage(data.value);
     data.value = null;
   });
-  stopPushWatchers.push(stopErrorWatch, stopDataWatch);
+  const stopStatusWatch = watch(status, value => {
+    if (value === 'OPEN') {
+      void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
+    }
+  }, { flush: 'sync' });
+  stopPushWatchers.push(stopErrorWatch, stopDataWatch, stopStatusWatch);
 };
 
 const initWsPush = (url: string) => {
@@ -124,6 +116,9 @@ const initWsPush = (url: string) => {
       responseMessage: 'pong',
       scheduler: callback => useIntervalFn(callback, 10000, { immediate: false }),
       pongTimeout: 2000
+    },
+    onConnected: () => {
+      void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
     },
     onMessage: (_, e) => {
       if (String(e.data) === 'pong') {
@@ -150,19 +145,50 @@ export const initPush = () => {
   initSsePush(buildSseUrl(path));
 };
 
-export const initMessageBox = async () => {
+let syncPromise: Promise<void> | undefined;
+let syncAgain = false;
+
+export const initMessageBox = (): Promise<void> => {
   if (import.meta.env.VITE_APP_MESSAGE_ENABLED === 'false') {
     useNoticeStore().clearNotice();
-    return;
+    return Promise.resolve();
   }
-  const { data } = await getMessageBox();
-  const notices = [...(data?.systemList ?? []), ...(data?.noticeList ?? []), ...(data?.workflowList ?? [])].map(
-    toNoticeItem
-  );
-  useNoticeStore().setNotices(notices);
+  if (syncPromise) {
+    syncAgain = true;
+    return syncPromise;
+  }
+  const generation = connectionGeneration;
+  const sync = async () => {
+    const store = useNoticeStore();
+    do {
+      syncAgain = false;
+      const revision = store.beginSync();
+      try {
+        const { data } = await getMessageBox();
+        if (generation !== connectionGeneration) return;
+        const notices = [...(data?.systemList ?? []), ...(data?.noticeList ?? []), ...(data?.workflowList ?? [])].map(toNoticeItem);
+        store.finishSync(notices, {
+          system: data?.systemCount ?? 0,
+          notice: data?.noticeCount ?? 0,
+          workflow: data?.workflowCount ?? 0
+        }, revision);
+      } catch (error) {
+        if (generation === connectionGeneration) store.cancelSync();
+        throw error;
+      }
+    } while (syncAgain);
+  };
+  const promise = sync().finally(() => {
+    if (syncPromise === promise) syncPromise = undefined;
+  });
+  syncPromise = promise;
+  return promise;
 };
 
 export const closePush = () => {
+  connectionGeneration++;
+  syncPromise = undefined;
+  syncAgain = false;
   closePushConnection?.();
   closePushConnection = undefined;
   stopPushWatchers.forEach(stop => stop());
@@ -181,11 +207,7 @@ const resumePushIfNeeded = () => {
     if (!pushKicked || !getToken() || document.visibilityState !== 'visible') {
       return;
     }
-    try {
-      await initMessageBox();
-    } finally {
-      initPush();
-    }
+    initPush();
   }, 300);
 };
 

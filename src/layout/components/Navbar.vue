@@ -31,23 +31,6 @@
             <svg-icon class-name="search-icon" icon-class="search" />
           </div>
         </el-tooltip>
-        <!-- 消息 -->
-        <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
-          <div>
-            <el-popover placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
-              <template #reference>
-                <el-badge :value="noticeStore.unreadCount.value > 0 ? noticeStore.unreadCount.value : ''" :max="99">
-                  <div class="right-menu-item hover-effect message-trigger">
-                    <svg-icon icon-class="message" />
-                  </div>
-                </el-badge>
-              </template>
-              <template #default>
-                <notice></notice>
-              </template>
-            </el-popover>
-          </div>
-        </el-tooltip>
 
         <el-tooltip content="Github" effect="dark" placement="bottom">
           <ruo-yi-git id="ruoyi-git" class="right-menu-item hover-effect" />
@@ -69,6 +52,21 @@
           <size-select id="size-select" class="right-menu-item hover-effect" />
         </el-tooltip>
       </template>
+      <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
+        <div>
+          <el-popover v-model:visible="messagePopoverVisible" placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
+            <template #reference>
+              <el-badge :value="noticeStore.unreadCount.value > 0 ? noticeStore.unreadCount.value : ''" :max="99">
+                <div class="right-menu-item hover-effect message-trigger"><svg-icon icon-class="message" /></div>
+              </el-badge>
+            </template>
+            <notice v-model:active-tab="messageActiveTab" @expand="openExpandedMessages" @navigate="messagePopoverVisible = false" />
+          </el-popover>
+        </div>
+      </el-tooltip>
+      <el-dialog v-model="messageDialogVisible" title="消息盒子" width="min(760px, 94vw)" :fullscreen="appStore.device === 'mobile'" append-to-body destroy-on-close>
+        <notice v-model:active-tab="messageActiveTab" expanded @navigate="messageDialogVisible = false" />
+      </el-dialog>
       <div class="avatar-container">
         <el-dropdown class="avatar-dropdown" trigger="click" @command="handleCommand">
           <div class="avatar-wrapper">
@@ -114,6 +112,14 @@ const appStore = useAppStore();
 const userStore = useUserStore();
 const settingsStore = useSettingsStore();
 const noticeStore = storeToRefs(useNoticeStore());
+const messageActiveTab = ref('system');
+const messagePopoverVisible = ref(false);
+const messageDialogVisible = ref(false);
+
+const openExpandedMessages = () => {
+  messagePopoverVisible.value = false;
+  messageDialogVisible.value = true;
+};
 
 const navType = computed(() => settingsStore.navType);
 const showLogo = computed(() => settingsStore.sidebarLogo);

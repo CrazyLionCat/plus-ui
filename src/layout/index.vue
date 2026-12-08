@@ -62,12 +62,9 @@ watch(
 
 const settingRef = ref<InstanceType<typeof Settings>>();
 
-onMounted(async () => {
-  try {
-    await initMessageBox();
-  } finally {
-    initPush();
-  }
+onMounted(() => {
+  initPush();
+  void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
 });
 
 const handleClickOutside = () => {
