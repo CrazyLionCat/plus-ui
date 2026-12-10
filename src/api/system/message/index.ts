@@ -1,4 +1,5 @@
-import type { MessageBoxVO } from '@/api/system/message/types';
+import type { MessageBoxVO, MessageHistoryQuery, MessageHistoryVO } from '@/api/system/message/types';
+import type { PageResult } from '@/api/types';
 import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 
@@ -10,6 +11,19 @@ export const getMessageBox = (): AxiosPromise<MessageBoxVO> => {
   return request({
     url: '/resource/message/box',
     method: 'get'
+  });
+};
+
+/**
+ * 分页查询当前用户收到的消息，最新消息排在前面
+ * @param query 分页参数及可选的阅读状态
+ * @returns 消息记录和符合条件的总条数
+ */
+export const getMessageList = (query: MessageHistoryQuery): AxiosPromise<PageResult<MessageHistoryVO>> => {
+  return request({
+    url: '/resource/message/list',
+    method: 'get',
+    params: query
   });
 };
 

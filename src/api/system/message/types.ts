@@ -37,3 +37,19 @@ export interface MessageBoxVO {
   /** 工作流消息列表 */
   workflowList: MessageVO[];
 }
+
+/** 消息记录的分页查询条件 */
+export interface MessageHistoryQuery {
+  pageNum: number;
+  pageSize: number;
+  /** 消息分组：system、notice 或 workflow */
+  category: string;
+  /** 0 为未读，1 为已读，不传则查询全部 */
+  readStatus?: 0 | 1;
+}
+
+/** 当前用户收到的消息及其阅读状态 */
+export interface MessageHistoryVO extends MessageVO {
+  /** 0 为未读，1 为已读 */
+  readStatus: 0 | 1;
+}

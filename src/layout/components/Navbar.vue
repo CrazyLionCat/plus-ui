@@ -65,6 +65,9 @@
         </div>
       </el-tooltip>
       <el-dialog v-model="messageDialogVisible" title="消息盒子" width="min(760px, 94vw)" :fullscreen="appStore.device === 'mobile'" append-to-body destroy-on-close>
+        <template #header>
+          <span class="message-dialog-title">消息盒子</span>
+        </template>
         <notice v-model:active-tab="messageActiveTab" expanded @navigate="messageDialogVisible = false" />
       </el-dialog>
       <div class="avatar-container">
@@ -236,6 +239,13 @@ const handleCommand = (command: string) => {
 
 :deep(.el-dropdown) {
   outline: none;
+}
+
+.message-dialog-title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--el-text-color-primary);
 }
 
 .flex {
