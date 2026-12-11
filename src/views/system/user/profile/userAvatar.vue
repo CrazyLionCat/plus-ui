@@ -303,7 +303,7 @@ watch(saving, value => {
   if (canvas) canvas.disabled = value;
 }, { flush: 'sync' });
 
-/** 导出固定尺寸 WebP；裁剪未改变时复用上传结果，密码错误重试无需重复上传。 */
+/** 优先导出固定尺寸 WebP，浏览器不支持时使用其返回的 PNG；未改变裁剪时复用上传结果。 */
 const saveAvatar = async () => {
   if (!canEdit.value || !hasChanges.value) return;
   const valid = await avatarFormRef.value?.validate().catch(() => false);
@@ -317,10 +317,10 @@ const saveAvatar = async () => {
       const blob = await selection.$toCanvas({ width: 256, height: 256 })
         .then(canvas => new Promise<Blob>((resolve, reject) => {
           canvas.toBlob(value => {
-            if (value?.type === 'image/webp') {
+            if (value) {
               resolve(value);
             } else {
-              reject(new Error('当前浏览器无法导出 WebP 头像'));
+              reject(new Error('头像导出失败'));
             }
           }, 'image/webp', 0.85);
         }))
@@ -331,7 +331,9 @@ const saveAvatar = async () => {
       if (!blob) return;
       if (editingVersion !== loadVersion) return;
       const formData = new FormData();
-      formData.append('file', blob, 'avatar.webp');
+      // Safari 不支持 Canvas 编码 WebP 时会返回 PNG，文件名保持与实际编码一致。
+      const extension = blob.type === 'image/webp' ? 'webp' : 'png';
+      formData.append('file', blob, `avatar.${extension}`);
       const res = await uploadOss(formData);
       if (editingVersion !== loadVersion) {
         return;
