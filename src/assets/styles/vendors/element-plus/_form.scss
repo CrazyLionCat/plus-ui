@@ -1,7 +1,9 @@
 /* 表单：inline 默认宽度；输入类圆角与 focus 环；按钮/tag/单选复选按钮组圆角。 */
 
 .el-form .el-form-item__label {
-  font-weight: 1000;
+  font-weight: 600;
+  // 必填星号与标签文字共用固定宽度，禁止文字折行挤入下一表单项。
+  white-space: nowrap;
 }
 
 .el-form--inline .el-form-item__label {
