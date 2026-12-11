@@ -23,8 +23,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -71,17 +71,20 @@
             <span>{{ parseTime(scope.row.loginTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip content="强退" placement="top">
-              <el-button
-                v-hasPermi="['monitor:online:forceLogout']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleForceLogout(scope.row)"
-              ></el-button>
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="强退" placement="top">
+                <el-button
+                  data-action="danger"
+                  v-hasPermi="['monitor:online:forceLogout']"
+                  link
+                  type="danger"
+                  icon="Delete"
+                  @click="handleForceLogout(scope.row)"
+                ></el-button>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>

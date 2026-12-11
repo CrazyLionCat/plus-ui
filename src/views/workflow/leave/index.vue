@@ -26,8 +26,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -40,10 +40,18 @@
             <h3>请假列表</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['workflow:leave:add']" type="primary" plain icon="Plus" @click="handleAdd">
+            <el-button
+              data-action="add"
+              v-hasPermi="['workflow:leave:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleAdd"
+            >
               新增
             </el-button>
             <el-button
+              data-action="export"
               v-hasPermi="['workflow:leave:export']"
               type="warning"
               plain
@@ -88,53 +96,68 @@
             <dict-tag :options="wf_business_status" :value="scope.row.status"></dict-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="162">
+        <el-table-column label="操作" fixed="right" align="center" width="156" class-name="table-actions">
           <template #default="scope">
-            <el-row :gutter="10" class="mb8">
-              <el-col
-                :span="1.5"
+            <div class="table-action-buttons is-icon">
+              <template
                 v-if="scope.row.status === 'draft' || scope.row.status === 'cancel' || scope.row.status === 'back'"
               >
-                <el-button
-                  v-hasPermi="['workflow:leave:edit']"
-                  size="small"
-                  type="primary"
-                  icon="Edit"
-                  @click="handleUpdate(scope.row)"
-                >
-                  修改
-                </el-button>
-              </el-col>
-              <el-col
-                :span="1.5"
+                <el-tooltip content="修改" placement="top">
+                  <el-button
+                    data-action="edit"
+                    v-hasPermi="['workflow:leave:edit']"
+                    size="small"
+                    type="primary"
+                    icon="Edit"
+                    @click="handleUpdate(scope.row)"
+                    link
+                    aria-label="修改"
+                  />
+                </el-tooltip>
+              </template>
+              <template
                 v-if="scope.row.status === 'draft' || scope.row.status === 'cancel' || scope.row.status === 'back'"
               >
+                <el-tooltip content="删除" placement="top">
+                  <el-button
+                    data-action="danger"
+                    v-hasPermi="['workflow:leave:remove']"
+                    size="small"
+                    type="danger"
+                    icon="Delete"
+                    @click="handleDelete(scope.row)"
+                    link
+                    aria-label="删除"
+                  />
+                </el-tooltip>
+              </template>
+
+              <el-tooltip content="查看" placement="top">
                 <el-button
-                  v-hasPermi="['workflow:leave:remove']"
+                  data-action="view"
+                  type="info"
                   size="small"
-                  type="primary"
-                  icon="Delete"
-                  @click="handleDelete(scope.row)"
-                >
-                  删除
-                </el-button>
-              </el-col>
-            </el-row>
-            <el-row :gutter="10" class="mb8">
-              <el-col :span="1.5">
-                <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">查看</el-button>
-              </el-col>
-              <el-col :span="1.5" v-if="scope.row.status === 'waiting'">
-                <el-button
-                  size="small"
-                  type="primary"
-                  icon="Notification"
-                  @click="handleCancelProcessApply(scope.row.id)"
-                >
-                  撤销
-                </el-button>
-              </el-col>
-            </el-row>
+                  icon="View"
+                  @click="handleView(scope.row)"
+                  link
+                  aria-label="查看"
+                />
+              </el-tooltip>
+
+              <template v-if="scope.row.status === 'waiting'">
+                <el-tooltip content="撤销" placement="top">
+                  <el-button
+                    data-action="warn"
+                    size="small"
+                    type="danger"
+                    icon="Notification"
+                    @click="handleCancelProcessApply(scope.row.id)"
+                    link
+                    aria-label="撤销"
+                  />
+                </el-tooltip>
+              </template>
+            </div>
           </template>
         </el-table-column>
       </el-table>

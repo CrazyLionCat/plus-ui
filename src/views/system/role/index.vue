@@ -40,8 +40,8 @@
           </el-form-item>
 
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -56,10 +56,18 @@
             <p>共 {{ total }} 条记录，支持菜单权限、数据权限和分配用户等完整配置流程。</p>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['system:role:add']" type="primary" plain icon="Plus" @click="handleAdd()">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:role:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleAdd()"
+            >
               新增
             </el-button>
             <el-button
+              data-action="edit"
               v-hasPermi="['system:role:edit']"
               type="success"
               plain
@@ -70,6 +78,7 @@
               修改
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['system:role:remove']"
               type="danger"
               plain
@@ -79,7 +88,14 @@
             >
               删除
             </el-button>
-            <el-button v-hasPermi="['system:role:export']" type="warning" plain icon="Download" @click="handleExport">
+            <el-button
+              data-action="export"
+              v-hasPermi="['system:role:export']"
+              type="warning"
+              plain
+              icon="Download"
+              @click="handleExport"
+            >
               导出
             </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
@@ -115,44 +131,50 @@
           </template>
         </el-table-column>
 
-        <el-table-column fixed="right" label="操作" width="180">
+        <el-table-column label="操作" fixed="right" align="center" width="192" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="修改" placement="top">
-              <el-button
-                v-hasPermi="['system:role:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              ></el-button>
-            </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="删除" placement="top">
-              <el-button
-                v-hasPermi="['system:role:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              ></el-button>
-            </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配权限" placement="top">
-              <el-button
-                v-hasPermi="['system:role:edit']"
-                link
-                type="primary"
-                icon="CircleCheck"
-                @click="handleDataScope(scope.row)"
-              ></el-button>
-            </el-tooltip>
-            <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配用户" placement="top">
-              <el-button
-                v-hasPermi="['system:role:edit']"
-                link
-                type="primary"
-                icon="User"
-                @click="handleAuthUser(scope.row)"
-              ></el-button>
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="修改" placement="top">
+                <el-button
+                  data-action="edit"
+                  v-hasPermi="['system:role:edit']"
+                  link
+                  type="primary"
+                  icon="Edit"
+                  @click="handleUpdate(scope.row)"
+                ></el-button>
+              </el-tooltip>
+              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="删除" placement="top">
+                <el-button
+                  data-action="danger"
+                  v-hasPermi="['system:role:remove']"
+                  link
+                  type="danger"
+                  icon="Delete"
+                  @click="handleDelete(scope.row)"
+                ></el-button>
+              </el-tooltip>
+              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配权限" placement="top">
+                <el-button
+                  data-action="warn"
+                  v-hasPermi="['system:role:edit']"
+                  link
+                  type="warning"
+                  icon="CircleCheck"
+                  @click="handleDataScope(scope.row)"
+                ></el-button>
+              </el-tooltip>
+              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配用户" placement="top">
+                <el-button
+                  data-action="warn"
+                  v-hasPermi="['system:role:edit']"
+                  link
+                  type="warning"
+                  icon="User"
+                  @click="handleAuthUser(scope.row)"
+                ></el-button>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -210,8 +232,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -320,8 +342,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitDataScope">确 定</el-button>
-          <el-button @click="cancelDataScope">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitDataScope">确 定</el-button>
+          <el-button data-action="cancel" @click="cancelDataScope">取 消</el-button>
         </div>
       </template>
     </el-dialog>

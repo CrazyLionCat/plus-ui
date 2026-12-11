@@ -17,8 +17,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -31,10 +31,19 @@
             <h3>测试树列表</h3>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['demo:tree:add']" type="primary" plain icon="Plus" @click="handleAdd()">
+            <el-button
+              data-action="add"
+              v-hasPermi="['demo:tree:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleAdd()"
+            >
               新增
             </el-button>
-            <el-button type="info" plain icon="Sort" @click="handleToggleExpandAll">展开/折叠</el-button>
+            <el-button data-action="view" type="info" plain icon="Sort" @click="handleToggleExpandAll">
+              展开/折叠
+            </el-button>
             <right-toolbar v-model:show-search="showSearch" :search="false" @query-table="getList"></right-toolbar>
           </div>
         </div>
@@ -53,29 +62,40 @@
         <el-table-column label="部门id" align="center" prop="deptId" />
         <el-table-column label="用户id" align="center" prop="userId" />
         <el-table-column label="树节点名" align="center" prop="treeName" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="156" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip content="修改" placement="top">
-              <el-button
-                v-hasPermi="['demo:tree:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              />
-            </el-tooltip>
-            <el-tooltip content="新增" placement="top">
-              <el-button v-hasPermi="['demo:tree:add']" link type="primary" icon="Plus" @click="handleAdd(scope.row)" />
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top">
-              <el-button
-                v-hasPermi="['demo:tree:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              />
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="修改" placement="top">
+                <el-button
+                  data-action="edit"
+                  v-hasPermi="['demo:tree:edit']"
+                  link
+                  type="primary"
+                  icon="Edit"
+                  @click="handleUpdate(scope.row)"
+                />
+              </el-tooltip>
+              <el-tooltip content="新增" placement="top">
+                <el-button
+                  data-action="add"
+                  v-hasPermi="['demo:tree:add']"
+                  link
+                  type="success"
+                  icon="Plus"
+                  @click="handleAdd(scope.row)"
+                />
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
+                <el-button
+                  data-action="danger"
+                  v-hasPermi="['demo:tree:remove']"
+                  link
+                  type="danger"
+                  icon="Delete"
+                  @click="handleDelete(scope.row)"
+                />
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -105,8 +125,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button data-action="submit" :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel">取 消</el-button>
         </div>
       </template>
     </el-dialog>

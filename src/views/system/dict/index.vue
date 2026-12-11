@@ -42,17 +42,25 @@
                 />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleTypeQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="handleTypeResetQuery">重置</el-button>
+                <el-button data-action="edit" type="primary" icon="Search" @click="handleTypeQuery">搜索</el-button>
+                <el-button data-action="cancel" icon="Refresh" @click="handleTypeResetQuery">重置</el-button>
               </el-form-item>
             </el-form>
           </div>
 
           <div class="toolbar-actions dict-actions">
-            <el-button v-hasPermi="['system:dict:add']" type="primary" plain icon="Plus" @click="handleTypeAdd">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:dict:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleTypeAdd"
+            >
               新增
             </el-button>
             <el-button
+              data-action="edit"
               v-hasPermi="['system:dict:edit']"
               type="success"
               plain
@@ -63,6 +71,7 @@
               修改
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['system:dict:remove']"
               type="danger"
               plain
@@ -73,6 +82,7 @@
               删除
             </el-button>
             <el-button
+              data-action="export"
               v-hasPermi="['system:dict:export']"
               type="warning"
               plain
@@ -82,6 +92,7 @@
               导出
             </el-button>
             <el-button
+              data-action="sync"
               v-hasPermi="['system:dict:remove']"
               type="danger"
               plain
@@ -119,32 +130,30 @@
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column
-                label="操作"
-                fixed="right"
-                align="center"
-                width="120"
-                class-name="small-padding fixed-width"
-              >
+              <el-table-column label="操作" fixed="right" align="center" width="120" class-name="table-actions">
                 <template #default="scope">
-                  <el-tooltip content="修改" placement="top">
-                    <el-button
-                      v-hasPermi="['system:dict:edit']"
-                      link
-                      type="primary"
-                      icon="Edit"
-                      @click="handleTypeUpdate(scope.row)"
-                    ></el-button>
-                  </el-tooltip>
-                  <el-tooltip content="删除" placement="top">
-                    <el-button
-                      v-hasPermi="['system:dict:remove']"
-                      link
-                      type="primary"
-                      icon="Delete"
-                      @click="handleTypeDelete(scope.row)"
-                    ></el-button>
-                  </el-tooltip>
+                  <div class="table-action-buttons is-icon">
+                    <el-tooltip content="修改" placement="top">
+                      <el-button
+                        data-action="edit"
+                        v-hasPermi="['system:dict:edit']"
+                        link
+                        type="primary"
+                        icon="Edit"
+                        @click="handleTypeUpdate(scope.row)"
+                      ></el-button>
+                    </el-tooltip>
+                    <el-tooltip content="删除" placement="top">
+                      <el-button
+                        data-action="danger"
+                        v-hasPermi="['system:dict:remove']"
+                        link
+                        type="danger"
+                        icon="Delete"
+                        @click="handleTypeDelete(scope.row)"
+                      ></el-button>
+                    </el-tooltip>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -195,16 +204,30 @@
                 />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" :disabled="!hasCurrentDict" @click="handleDataQuery">
+                <el-button
+                  data-action="edit"
+                  type="primary"
+                  icon="Search"
+                  :disabled="!hasCurrentDict"
+                  @click="handleDataQuery"
+                >
                   搜索
                 </el-button>
-                <el-button icon="Refresh" :disabled="!hasCurrentDict" @click="handleDataResetQuery">重置</el-button>
+                <el-button
+                  data-action="cancel"
+                  icon="Refresh"
+                  :disabled="!hasCurrentDict"
+                  @click="handleDataResetQuery"
+                >
+                  重置
+                </el-button>
               </el-form-item>
             </el-form>
           </div>
 
           <div class="toolbar-actions dict-actions">
             <el-button
+              data-action="add"
               v-hasPermi="['system:dict:add']"
               type="primary"
               plain
@@ -215,6 +238,7 @@
               新增
             </el-button>
             <el-button
+              data-action="edit"
               v-hasPermi="['system:dict:edit']"
               type="success"
               plain
@@ -225,6 +249,7 @@
               修改
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['system:dict:remove']"
               type="danger"
               plain
@@ -235,6 +260,7 @@
               删除
             </el-button>
             <el-button
+              data-action="export"
               v-hasPermi="['system:dict:export']"
               type="warning"
               plain
@@ -287,32 +313,30 @@
                   <span>{{ parseTime(scope.row.createTime) }}</span>
                 </template>
               </el-table-column>
-              <el-table-column
-                label="操作"
-                fixed="right"
-                align="center"
-                width="120"
-                class-name="small-padding fixed-width"
-              >
+              <el-table-column label="操作" fixed="right" align="center" width="120" class-name="table-actions">
                 <template #default="scope">
-                  <el-tooltip content="修改" placement="top">
-                    <el-button
-                      v-hasPermi="['system:dict:edit']"
-                      link
-                      type="primary"
-                      icon="Edit"
-                      @click="handleDataUpdate(scope.row)"
-                    ></el-button>
-                  </el-tooltip>
-                  <el-tooltip content="删除" placement="top">
-                    <el-button
-                      v-hasPermi="['system:dict:remove']"
-                      link
-                      type="primary"
-                      icon="Delete"
-                      @click="handleDataDelete(scope.row)"
-                    ></el-button>
-                  </el-tooltip>
+                  <div class="table-action-buttons is-icon">
+                    <el-tooltip content="修改" placement="top">
+                      <el-button
+                        data-action="edit"
+                        v-hasPermi="['system:dict:edit']"
+                        link
+                        type="primary"
+                        icon="Edit"
+                        @click="handleDataUpdate(scope.row)"
+                      ></el-button>
+                    </el-tooltip>
+                    <el-tooltip content="删除" placement="top">
+                      <el-button
+                        data-action="danger"
+                        v-hasPermi="['system:dict:remove']"
+                        link
+                        type="danger"
+                        icon="Delete"
+                        @click="handleDataDelete(scope.row)"
+                      ></el-button>
+                    </el-tooltip>
+                  </div>
                 </template>
               </el-table-column>
             </el-table>
@@ -352,8 +376,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitTypeForm">确 定</el-button>
-          <el-button @click="cancelType">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitTypeForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancelType">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -392,8 +416,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitDataForm">确 定</el-button>
-          <el-button @click="cancelData">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitDataForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancelData">取 消</el-button>
         </div>
       </template>
     </el-dialog>

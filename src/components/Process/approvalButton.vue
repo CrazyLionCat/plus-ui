@@ -1,10 +1,17 @@
 <template>
   <div style="display: flex; justify-content: space-between">
     <div>
-      <el-button v-if="submitButtonShow" :loading="props.buttonLoading" type="info" @click="submitForm('draft', mode)">
+      <el-button
+        data-action="submit"
+        v-if="submitButtonShow"
+        :loading="props.buttonLoading"
+        type="info"
+        @click="submitForm('draft', mode)"
+      >
         暂存
       </el-button>
       <el-button
+        data-action="submit"
         v-if="submitButtonShow"
         :loading="props.buttonLoading"
         type="primary"
@@ -12,16 +19,27 @@
       >
         提 交
       </el-button>
-      <el-button v-if="approvalButtonShow" :loading="props.buttonLoading" type="primary" @click="approvalVerifyOpen">
+      <el-button
+        data-action="warn"
+        v-if="approvalButtonShow"
+        :loading="props.buttonLoading"
+        type="primary"
+        @click="approvalVerifyOpen"
+      >
         审批
       </el-button>
-      <el-button v-if="(props.id || props.businessId || props.instanceId) && props.status !== 'draft'" type="primary" @click="handleApprovalRecord">
+      <el-button
+        data-action="view"
+        v-if="(props.id || props.businessId || props.instanceId) && props.status !== 'draft'"
+        type="primary"
+        @click="handleApprovalRecord"
+      >
         流程进度
       </el-button>
       <slot />
     </div>
     <div>
-      <el-button style="float: right" @click="goBack()">返回</el-button>
+      <el-button data-action="cancel" style="float: right" @click="goBack()">返回</el-button>
     </div>
   </div>
 </template>

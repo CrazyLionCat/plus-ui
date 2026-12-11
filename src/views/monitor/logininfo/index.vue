@@ -39,8 +39,8 @@
             ></el-date-picker>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -56,6 +56,7 @@
           </div>
           <div class="toolbar-actions">
             <el-button
+              data-action="danger"
               v-hasPermi="['monitor:logininfo:remove']"
               type="danger"
               plain
@@ -65,10 +66,18 @@
             >
               删除
             </el-button>
-            <el-button v-hasPermi="['monitor:logininfo:remove']" type="danger" plain icon="Delete" @click="handleClean">
+            <el-button
+              data-action="danger"
+              v-hasPermi="['monitor:logininfo:remove']"
+              type="danger"
+              plain
+              icon="Delete"
+              @click="handleClean"
+            >
               清空
             </el-button>
             <el-button
+              data-action="warn"
               v-hasPermi="['monitor:logininfo:unlock']"
               type="primary"
               plain
@@ -79,6 +88,7 @@
               解锁
             </el-button>
             <el-button
+              data-action="export"
               v-hasPermi="['monitor:logininfo:export']"
               type="warning"
               plain
@@ -157,9 +167,9 @@
 </template>
 
 <script setup name="LoginInfo" lang="ts">
-import DeviceValue from '@/components/DeviceValue/index.vue';
 import { list, delLoginInfo, cleanLoginInfo, unlockLoginInfo } from '@/api/monitor/logininfo';
 import { LoginInfoQuery, LoginInfoVO } from '@/api/monitor/logininfo/types';
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';

@@ -45,12 +45,7 @@
               placeholder="默认只查定时类"
               style="width: 220px"
             >
-              <el-option
-                v-for="item in EVENT_TYPE_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
+              <el-option v-for="item in EVENT_TYPE_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="状态">
@@ -63,12 +58,7 @@
               placeholder="不限"
               style="width: 200px"
             >
-              <el-option
-                v-for="item in STATUS_OPTIONS"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
+              <el-option v-for="item in STATUS_OPTIONS" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </el-form-item>
           <el-form-item label="下次触发">
@@ -83,8 +73,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -101,7 +91,7 @@
             </el-tag>
           </div>
           <div class="toolbar-actions">
-            <el-button plain icon="Refresh" @click="getList">刷新</el-button>
+            <el-button data-action="sync" plain icon="Refresh" @click="getList">刷新</el-button>
             <right-toolbar v-model:showSearch="showSearch" :search="false" @queryTable="getList"></right-toolbar>
           </div>
         </div>
@@ -145,37 +135,51 @@
             <span>{{ scope.row.businessId || (scope.row.instanceId ? scope.row.instanceId : '定义级') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="250" fixed="right">
+        <el-table-column label="操作" fixed="right" align="center" width="156" class-name="table-actions">
           <template #default="scope">
-            <div class="timer-action-group">
-              <el-tooltip
-                v-if="scope.row.status === 'DEAD'"
-                :disabled="!isTimerStart(scope.row)"
-                content="定时启动任务请通过重新发布或挂起后激活恢复"
-              >
-                <el-button
-                  v-hasPermi="['workflow:eventWait:trigger']"
-                  link
-                  type="warning"
-                  icon="Refresh"
-                  :disabled="isTimerStart(scope.row) || restoringId !== undefined"
-                  :loading="restoringId === scope.row.id"
-                  @click="handleRevive(scope.row)"
+            <div class="table-action-buttons is-icon">
+              <div class="timer-action-group">
+                <el-tooltip
+                  v-if="scope.row.status === 'DEAD'"
+                  :disabled="!isTimerStart(scope.row)"
+                  content="定时启动任务请通过重新发布或挂起后激活恢复"
                 >
-                  手动恢复
-                </el-button>
-              </el-tooltip>
-              <el-button link type="primary" icon="View" @click="handleDetail(scope.row)">详情</el-button>
-              <el-button
-                v-if="isTimerStart(scope.row)"
-                link
-                type="success"
-                icon="VideoPlay"
-                v-hasPermi="['workflow:eventWait:trigger']"
-                @click="handleTrigger(scope.row)"
-              >
-                立即触发
-              </el-button>
+                  <el-tooltip content="手动恢复" placement="top">
+                    <el-button
+                      data-action="sync"
+                      v-hasPermi="['workflow:eventWait:trigger']"
+                      link
+                      type="warning"
+                      icon="Refresh"
+                      :disabled="isTimerStart(scope.row) || restoringId !== undefined"
+                      :loading="restoringId === scope.row.id"
+                      @click="handleRevive(scope.row)"
+                      aria-label="手动恢复"
+                    />
+                  </el-tooltip>
+                </el-tooltip>
+                <el-tooltip content="详情" placement="top">
+                  <el-button
+                    data-action="view"
+                    link
+                    type="info"
+                    icon="View"
+                    @click="handleDetail(scope.row)"
+                    aria-label="详情"
+                  />
+                </el-tooltip>
+                <el-tooltip content="立即触发" placement="top" v-if="isTimerStart(scope.row)">
+                  <el-button
+                    data-action="submit"
+                    link
+                    type="success"
+                    icon="VideoPlay"
+                    v-hasPermi="['workflow:eventWait:trigger']"
+                    @click="handleTrigger(scope.row)"
+                    aria-label="立即触发"
+                  />
+                </el-tooltip>
+              </div>
             </div>
           </template>
         </el-table-column>
@@ -197,15 +201,23 @@
         <el-descriptions-item label="事件节点">{{ detail.nodeCode || '-' }}</el-descriptions-item>
         <el-descriptions-item label="事件类型">{{ detail.eventTypeName || '-' }}</el-descriptions-item>
         <el-descriptions-item label="事件名称">{{ detail.eventName || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="触发策略">{{ TRIGGER_TYPE_NAMES[detail.triggerType || ''] || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="间隔/时点">{{ formatTriggerInterval(detail.triggerType, detail.triggerInterval) }}</el-descriptions-item>
+        <el-descriptions-item label="触发策略">
+          {{ TRIGGER_TYPE_NAMES[detail.triggerType || ''] || '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="间隔/时点">
+          {{ formatTriggerInterval(detail.triggerType, detail.triggerInterval) }}
+        </el-descriptions-item>
         <el-descriptions-item label="时区">{{ detail.timezone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="下次触发">{{ detail.nextTriggerAt || '-' }}</el-descriptions-item>
         <el-descriptions-item label="状态">{{ detail.statusName || detail.status }}</el-descriptions-item>
         <el-descriptions-item label="已触发次数">{{ detail.repeatCount ?? 0 }}</el-descriptions-item>
-        <el-descriptions-item label="重试次数">{{ detail.retryCount ?? 0 }} / {{ detail.maxRetryCount ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item label="重试次数">
+          {{ detail.retryCount ?? 0 }} / {{ detail.maxRetryCount ?? '-' }}
+        </el-descriptions-item>
         <el-descriptions-item label="下次重试">{{ detail.retryAt || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="关联实例">{{ detail.businessId || (detail.instanceId ? detail.instanceId : '定义级') }}</el-descriptions-item>
+        <el-descriptions-item label="关联实例">
+          {{ detail.businessId || (detail.instanceId ? detail.instanceId : '定义级') }}
+        </el-descriptions-item>
         <el-descriptions-item label="载荷">{{ detail.payload || '-' }}</el-descriptions-item>
         <el-descriptions-item label="最近错误">{{ detail.lastError || '-' }}</el-descriptions-item>
         <el-descriptions-item label="创建时间">{{ detail.createTime || '-' }}</el-descriptions-item>
@@ -227,20 +239,27 @@
         </el-form-item>
       </el-form>
       <div class="dialog-tip" style="font-size: 12px; color: var(--el-text-color-secondary)">
-        只额外发起一次实例，操作人记为当前登录用户。定时任务本身不会变动，<b>下次触发时间保持不变</b>，
-        例如每天 9 点的任务提前补发后，当天 9 点仍会照常触发。
+        只额外发起一次实例，操作人记为当前登录用户。定时任务本身不会变动，
+        <b>下次触发时间保持不变</b>
+        ， 例如每天 9 点的任务提前补发后，当天 9 点仍会照常触发。
       </div>
       <template #footer>
-        <el-button @click="triggerVisible = false">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="submitTrigger">确认触发</el-button>
+        <el-button data-action="cancel" @click="triggerVisible = false">取消</el-button>
+        <el-button data-action="submit" type="primary" :loading="submitting" @click="submitTrigger">确认触发</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup name="Timer" lang="ts">
-import { listEventWait, getEventWait, summaryEventWait, triggerTimerStart, reviveEventWait } from '@/api/workflow/timer';
 import type { EventWaitQuery, EventWaitSummary, EventWaitVO } from '@/api/workflow/timer/types';
+import {
+  listEventWait,
+  getEventWait,
+  summaryEventWait,
+  triggerTimerStart,
+  reviveEventWait
+} from '@/api/workflow/timer';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import modal from '@/plugins/modal';
@@ -420,7 +439,10 @@ const handleRevive = async (row: EventWaitVO | Record<string, any>) => {
   try {
     const confirmed = await modal
       .confirm('确认恢复该事件等待记录？恢复后重试次数归零，定时事件将从当前时间重新排期。')
-      .then(() => true, () => false);
+      .then(
+        () => true,
+        () => false
+      );
     if (!confirmed) return;
     await reviveEventWait(row.id);
     modal.msgSuccess('已恢复');
@@ -470,33 +492,6 @@ onMounted(() => {
 
   :deep(.el-descriptions__content) {
     overflow-wrap: anywhere;
-  }
-}
-
-/* 操作列链接按钮：全局 .data-table .el-button.is-link 是图标尺寸（28x28），
-   这里按钮带文字，需还原成自适应宽度并留出正文内边距 */
-.timer-action-group {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 0;
-
-  :deep(.el-button.is-link) {
-    width: auto !important;
-    min-width: 0 !important;
-    height: 28px !important;
-    padding: 0 8px !important;
-    border-radius: 8px !important;
-  }
-
-  :deep(.el-button.is-link + .el-button.is-link) {
-    margin-left: 0 !important;
-  }
-
-  :deep(.el-button .el-icon) {
-    margin-right: 3px;
   }
 }
 </style>

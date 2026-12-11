@@ -12,7 +12,9 @@
       </el-table-column>
       <el-table-column label="头像" width="64" align="center">
         <template #default="{ row }">
-          <el-avatar class="account-avatar" :size="32" :src="row.avatar || undefined"><el-icon><User /></el-icon></el-avatar>
+          <el-avatar class="account-avatar" :size="32" :src="row.avatar || undefined">
+            <el-icon><User /></el-icon>
+          </el-avatar>
         </template>
       </el-table-column>
       <el-table-column label="昵称" align="center" prop="nickName" min-width="140" show-overflow-tooltip>
@@ -27,11 +29,34 @@
       </el-table-column>
       <el-table-column label="邮箱" align="center" min-width="200" prop="maskedEmail" show-overflow-tooltip />
       <el-table-column label="绑定时间" align="center" width="180" prop="createTime" show-overflow-tooltip />
-      <el-table-column label="操作" fixed="right" width="130" align="center" class-name="small-padding fixed-width">
+      <el-table-column label="操作" fixed="right" align="center" width="144" class-name="table-actions">
         <template #default="{ row }">
-          <div class="account-actions">
-            <el-button v-if="getConfiguredSource(row.source)" class="account-action" link type="primary" :loading="authorizingSource === getConfiguredSource(row.source)" :disabled="actionsDisabled" @click="replaceAuth(row.source)">更换</el-button>
-            <el-button class="account-action" link type="danger" :loading="removingId === row.id" :disabled="actionsDisabled" @click="unlockAuth(row.id, row.source)">解绑</el-button>
+          <div class="table-action-buttons is-text">
+            <div class="account-actions">
+              <el-button
+                data-action="warn"
+                v-if="getConfiguredSource(row.source)"
+                class="account-action"
+                link
+                type="warning"
+                :loading="authorizingSource === getConfiguredSource(row.source)"
+                :disabled="actionsDisabled"
+                @click="replaceAuth(row.source)"
+              >
+                更换
+              </el-button>
+              <el-button
+                data-action="danger"
+                class="account-action"
+                link
+                type="danger"
+                :loading="removingId === row.id"
+                :disabled="actionsDisabled"
+                @click="unlockAuth(row.id, row.source)"
+              >
+                解绑
+              </el-button>
+            </div>
           </div>
         </template>
       </el-table-column>
@@ -40,14 +65,45 @@
     <div v-loading="platformsLoading" class="provider-section">
       <div class="provider-heading">
         <h4 class="provider-desc">可绑定的第三方应用</h4>
-        <el-button v-if="availablePlatforms.length > collapsedCount" link type="primary" :aria-expanded="platformsExpanded" aria-controls="profile-platform-list" @click="platformsExpanded = !platformsExpanded">{{ platformsExpanded ? '收起' : '更多' }}</el-button>
+        <el-button
+          data-action="view"
+          v-if="availablePlatforms.length > collapsedCount"
+          link
+          type="primary"
+          :aria-expanded="platformsExpanded"
+          aria-controls="profile-platform-list"
+          @click="platformsExpanded = !platformsExpanded"
+        >
+          {{ platformsExpanded ? '收起' : '更多' }}
+        </el-button>
       </div>
       <div v-if="platformsError" class="provider-error" role="alert">
-        可用授权平台加载失败<el-button link type="primary" :loading="platformsLoading" @click="emit('retry')">重试</el-button>
+        可用授权平台加载失败
+        <el-button data-action="sync" link type="primary" :loading="platformsLoading" @click="emit('retry')">
+          重试
+        </el-button>
       </div>
-      <el-empty v-else-if="!platformsLoading && !availablePlatforms.length" description="暂无可用授权平台" :image-size="64" />
-      <div id="profile-platform-list" ref="platformListRef" class="user-bind" :class="{ 'is-expanded': platformsExpanded }">
-        <button v-for="platform in visiblePlatforms" :key="platform.source" type="button" class="third-app" :class="{ 'is-bound': platform.bound }" :disabled="platform.bound || actionsDisabled" :title="platform.bound ? `${platform.label}已绑定` : `绑定${platform.label}账号`" @click="authUrl(platform.source)">
+      <el-empty
+        v-else-if="!platformsLoading && !availablePlatforms.length"
+        description="暂无可用授权平台"
+        :image-size="64"
+      />
+      <div
+        id="profile-platform-list"
+        ref="platformListRef"
+        class="user-bind"
+        :class="{ 'is-expanded': platformsExpanded }"
+      >
+        <button
+          v-for="platform in visiblePlatforms"
+          :key="platform.source"
+          type="button"
+          class="third-app"
+          :class="{ 'is-bound': platform.bound }"
+          :disabled="platform.bound || actionsDisabled"
+          :title="platform.bound ? `${platform.label}已绑定` : `绑定${platform.label}账号`"
+          @click="authUrl(platform.source)"
+        >
           <div class="third-app__icon" :style="{ color: platform.color }">
             <svg-icon v-if="typeof platform.icon === 'string'" :icon-class="platform.icon" />
             <Icon v-else :icon="platform.icon" class="platform-icon" aria-hidden="true" />
@@ -61,16 +117,16 @@
 </template>
 
 <script setup lang="ts">
-import { Icon, type IconifyIcon } from '@iconify/vue';
-import { useElementSize } from '@vueuse/core';
-import weibo from '@iconify-icons/simple-icons/sinaweibo';
+import gitlab from '@iconify-icons/logos/gitlab-icon';
+import alipay from '@iconify-icons/simple-icons/alipay';
 import baidu from '@iconify-icons/simple-icons/baidu';
 import csdn from '@iconify-icons/simple-icons/csdn';
-import alipay from '@iconify-icons/simple-icons/alipay';
 import gitea from '@iconify-icons/simple-icons/gitea';
-import gitlab from '@iconify-icons/logos/gitlab-icon';
-import { authUnlock, authRouterUrl } from '@/api/system/social/auth';
+import weibo from '@iconify-icons/simple-icons/sinaweibo';
+import { Icon, type IconifyIcon } from '@iconify/vue';
+import { useElementSize } from '@vueuse/core';
 import type { ProfileSocialVO } from '@/api/system/user/types';
+import { authUnlock, authRouterUrl } from '@/api/system/social/auth';
 import { getUserSocials } from '@/api/system/user';
 import modal from '@/plugins/modal';
 import { extractErrorMessage, isHandledRequestError } from '@/utils/request';
@@ -94,7 +150,9 @@ const platformsExpanded = ref(false);
 const platformListRef = ref<HTMLElement>();
 const { width: platformListWidth } = useElementSize(platformListRef);
 const collapsedCount = computed(() => Math.max(1, Math.floor((platformListWidth.value + 10) / 118)));
-const actionsDisabled = computed(() => props.loading || props.bindingsError || removingId.value !== null || authorizingSource.value !== null);
+const actionsDisabled = computed(
+  () => props.loading || props.bindingsError || removingId.value !== null || authorizingSource.value !== null
+);
 const platformMeta: Record<string, { label: string; icon: string | IconifyIcon; color?: string }> = {
   WECHAT: { label: '微信', icon: 'wechat', color: '#07c160' },
   WECHAT_OPEN: { label: '微信开放平台', icon: 'wechat', color: '#07c160' },
@@ -115,21 +173,32 @@ const platformMeta: Record<string, { label: string; icon: string | IconifyIcon; 
   GITLAB: { label: 'GitLab', icon: gitlab },
   GITEA: { label: 'Gitea', icon: gitea, color: '#609926' }
 };
-const availablePlatforms = computed(() => props.platforms.map(source => {
-  const platform = platformMeta[source.toUpperCase()];
-  const bound = props.auths.some(auth => auth.source.toUpperCase() === source.toUpperCase());
-  return { source, label: platform?.label || source, icon: platform?.icon || 'link', color: platform?.color, bound };
-}));
-const visiblePlatforms = computed(() => platformsExpanded.value ? availablePlatforms.value : availablePlatforms.value.slice(0, collapsedCount.value));
-const getConfiguredSource = (source: string) => props.platforms.find(platform => platform.toUpperCase() === source.toUpperCase());
-const auths = computed(() => props.auths.map(auth => {
-  const at = auth.email?.indexOf('@') ?? -1;
-  return {
-    ...auth,
-    platform: platformMeta[auth.source?.toUpperCase() || ''] || { label: auth.source || '—', icon: 'link' },
-    maskedEmail: !auth.email ? '—' : at > 0 ? `${auth.email.slice(0, Math.min(2, at))}***${auth.email.slice(at)}` : '***'
-  };
-}));
+const availablePlatforms = computed(() =>
+  props.platforms.map(source => {
+    const platform = platformMeta[source.toUpperCase()];
+    const bound = props.auths.some(auth => auth.source.toUpperCase() === source.toUpperCase());
+    return { source, label: platform?.label || source, icon: platform?.icon || 'link', color: platform?.color, bound };
+  })
+);
+const visiblePlatforms = computed(() =>
+  platformsExpanded.value ? availablePlatforms.value : availablePlatforms.value.slice(0, collapsedCount.value)
+);
+const getConfiguredSource = (source: string) =>
+  props.platforms.find(platform => platform.toUpperCase() === source.toUpperCase());
+const auths = computed(() =>
+  props.auths.map(auth => {
+    const at = auth.email?.indexOf('@') ?? -1;
+    return {
+      ...auth,
+      platform: platformMeta[auth.source?.toUpperCase() || ''] || { label: auth.source || '—', icon: 'link' },
+      maskedEmail: !auth.email
+        ? '—'
+        : at > 0
+          ? `${auth.email.slice(0, Math.min(2, at))}***${auth.email.slice(at)}`
+          : '***'
+    };
+  })
+);
 
 const unlockAuth = async (id: string | number, source: string) => {
   if (actionsDisabled.value) return;
@@ -147,9 +216,11 @@ const unlockAuth = async (id: string | number, source: string) => {
       }
       if (!current?.data || current.data.some(item => String(item.id) === String(id))) {
         if (!isHandledRequestError(error)) {
-          modal.msgError(current?.data
-            ? await extractErrorMessage(error) || '解绑失败，请重试'
-            : '暂时无法确认解绑结果，请重新进入授权应用查看');
+          modal.msgError(
+            current?.data
+              ? (await extractErrorMessage(error)) || '解绑失败，请重试'
+              : '暂时无法确认解绑结果，请重新进入授权应用查看'
+          );
         }
         return;
       }
@@ -214,13 +285,38 @@ const authUrl = async (source: string) => {
   min-height: 100px;
 }
 
-.platform-value { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: middle; }
-.platform-icon { width: 1em; height: 1em; flex-shrink: 0; }
-.platform-label { color: var(--el-text-color-regular); }
-.account-avatar { vertical-align: middle; }
-.account-actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.profile-auth-table :deep(.account-action.el-button.is-link) { width: auto !important; min-width: auto !important; padding: 0 4px !important; background: transparent !important; }
-.account-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.platform-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.platform-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
+}
+.platform-label {
+  color: var(--el-text-color-regular);
+}
+.account-avatar {
+  vertical-align: middle;
+}
+.account-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.profile-auth-table :deep(.account-action.el-button.is-link) {
+  width: auto !important;
+  min-width: auto !important;
+  padding: 0 4px !important;
+}
+.account-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
 
 .provider-section {
   display: flex;
@@ -233,9 +329,21 @@ const authUrl = async (source: string) => {
   min-height: 0;
   overflow: hidden;
 }
-.provider-heading { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.provider-heading {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-.provider-error { display: flex; align-items: center; gap: 12px; color: var(--el-color-danger); font-size: 13px; }
+.provider-error {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--el-color-danger);
+  font-size: 13px;
+}
 
 .user-bind .third-app {
   display: flex;
@@ -264,7 +372,10 @@ const authUrl = async (source: string) => {
   min-height: 0;
   flex-shrink: 1;
 }
-.user-bind.is-expanded { max-height: min(36vh, 344px); overflow-y: auto; }
+.user-bind.is-expanded {
+  max-height: min(36vh, 344px);
+  overflow-y: auto;
+}
 
 .third-app:not(:disabled):hover {
   transform: translateY(-1px);
@@ -289,10 +400,20 @@ const authUrl = async (source: string) => {
   color: inherit;
   font: inherit;
 }
-.third-app:disabled { cursor: not-allowed; }
-.third-app.is-bound { border-color: var(--el-color-success-light-5); }
-.third-app:disabled:not(.is-bound) { opacity: 0.6; }
-.app-status { color: var(--el-color-success); font-size: 12px; line-height: 1; }
+.third-app:disabled {
+  cursor: not-allowed;
+}
+.third-app.is-bound {
+  border-color: var(--el-color-success-light-5);
+}
+.third-app:disabled:not(.is-bound) {
+  opacity: 0.6;
+}
+.app-status {
+  color: var(--el-color-success);
+  font-size: 12px;
+  line-height: 1;
+}
 
 .provider-desc {
   margin: 0;

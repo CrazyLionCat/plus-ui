@@ -18,8 +18,8 @@
             <el-input v-model="queryParams.flowCode" placeholder="请输入流程定义编码" @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -74,9 +74,21 @@
             <dict-tag :options="wf_business_status" :value="scope.row.flowStatus"></dict-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" width="200">
+        <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
           <template #default="scope">
-            <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">查看</el-button>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="查看" placement="top">
+                <el-button
+                  data-action="view"
+                  type="info"
+                  size="small"
+                  icon="View"
+                  @click="handleView(scope.row)"
+                  link
+                  aria-label="查看"
+                />
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>

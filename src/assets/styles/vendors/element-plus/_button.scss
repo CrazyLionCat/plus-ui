@@ -1,0 +1,165 @@
+// 业务用途和原生 type 共用此处配色；页面只指定用途，不再单独定义颜色。
+@use 'sass:list';
+@use 'sass:string';
+
+$button-palettes: (
+  'green': (
+    #20b068,
+    #3fcc84,
+    #15884e
+  ),
+  'blue': (
+    #1890ff,
+    #40a9ff,
+    #096dd9
+  ),
+  'red': (
+    #ff4d4f,
+    #ff7875,
+    #d9363e
+  ),
+  'view': (
+    #606266,
+    #74767a,
+    #434649
+  ),
+  'gray': (
+    #909399,
+    #a6a9ad,
+    #74767a
+  ),
+  'cyan': (
+    #13c2c2,
+    #36cfc9,
+    #08979c
+  ),
+  'orange': (
+    #e6a23c,
+    #ebb563,
+    #c88b2d
+  )
+);
+
+@each $palette, $colors in $button-palettes {
+  .el-button {
+    --button-#{$palette}: #{list.nth($colors, 1)};
+    --button-#{$palette}-hover: #{list.nth($colors, 2)};
+    --button-#{$palette}-active: #{list.nth($colors, 3)};
+  }
+}
+
+// 未指定业务用途的按钮仍按原生 type 使用同一套颜色。
+.el-button {
+  --action-color: var(--button-gray);
+  --action-hover: var(--button-gray-hover);
+  --action-active: var(--button-gray-active);
+}
+
+$button-roles: (
+  'green': (
+    '.el-button--success',
+    '[data-action="add"]',
+    '[data-action="submit"]',
+    '[data-action="approve"]'
+  ),
+  'blue': (
+    '.el-button--primary',
+    '[data-action="edit"]',
+    '[data-action="copy"]'
+  ),
+  'red': (
+    '.el-button--danger',
+    '[data-action="danger"]'
+  ),
+  'view': (
+    '.el-button--info',
+    '[data-action="view"]'
+  ),
+  'gray': ('[data-action="cancel"]'),
+  'cyan': (
+    '[data-action="export"]',
+    '[data-action="sync"]'
+  ),
+  'orange': (
+    '.el-button--warning',
+    '[data-action="warn"]'
+  )
+);
+
+// 原生 type 使用低优先级，业务用途始终覆盖 type，不受页面保留的旧 type 影响。
+@each $palette, $selectors in $button-roles {
+  @each $selector in $selectors {
+    .el-button:where(#{$selector}) {
+      --action-color: var(--button-#{$palette});
+      --action-hover: var(--button-#{$palette}-hover);
+      --action-active: var(--button-#{$palette}-active);
+    }
+  }
+}
+
+@each $palette, $selectors in $button-roles {
+  @each $selector in $selectors {
+    @if string.index($selector, 'data-action') {
+      .el-button#{$selector} {
+        --action-color: var(--button-#{$palette});
+        --action-hover: var(--button-#{$palette}-hover);
+        --action-active: var(--button-#{$palette}-active);
+      }
+    }
+  }
+}
+
+.el-button {
+  --el-button-bg-color: var(--action-color);
+  --el-button-border-color: var(--action-color);
+  --el-button-text-color: #fff;
+  --el-button-hover-bg-color: var(--action-hover);
+  --el-button-hover-border-color: var(--action-hover);
+  --el-button-hover-text-color: #fff;
+  --el-button-active-bg-color: var(--action-active);
+  --el-button-active-border-color: var(--action-active);
+  --el-button-active-text-color: #fff;
+  color: #fff !important;
+  background: var(--action-color) !important;
+  border-color: var(--action-color) !important;
+
+  &:hover:not(.is-disabled),
+  &:focus-visible:not(.is-disabled) {
+    background: var(--action-hover) !important;
+    border-color: var(--action-hover) !important;
+  }
+
+  &:active:not(.is-disabled) {
+    background: var(--action-active) !important;
+    border-color: var(--action-active) !important;
+  }
+
+  // 业务按钮的展示层级不再由页面遗留的 plain 决定：普通按钮实底，行内按钮浅底。
+  &.is-plain:not([data-action]),
+  &.is-link,
+  &.is-text {
+    color: var(--action-color) !important;
+    background: color-mix(in srgb, var(--action-color) 10%, var(--el-bg-color)) !important;
+    border-color: transparent !important;
+
+    &:hover:not(.is-disabled),
+    &:focus-visible:not(.is-disabled) {
+      color: var(--action-active) !important;
+      background: color-mix(in srgb, var(--action-color) 18%, var(--el-bg-color)) !important;
+    }
+
+    &:active:not(.is-disabled) {
+      background: color-mix(in srgb, var(--action-color) 25%, var(--el-bg-color)) !important;
+    }
+  }
+
+  &.is-disabled {
+    opacity: 0.45;
+  }
+}
+
+.el-button.is-link {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--app-radius-md);
+}

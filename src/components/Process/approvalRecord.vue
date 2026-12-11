@@ -67,7 +67,7 @@
                     trigger="click"
                   >
                     <template #reference>
-                      <el-button type="primary" style="margin-right: 16px">附件</el-button>
+                      <el-button data-action="view" type="primary" style="margin-right: 16px">附件</el-button>
                     </template>
                     <el-table border :data="scope.row.attachmentList">
                       <el-table-column
@@ -76,9 +76,28 @@
                         :show-overflow-tooltip="true"
                         label="附件名称"
                       ></el-table-column>
-                      <el-table-column prop="name" width="80" align="center" :show-overflow-tooltip="true" label="操作">
+                      <el-table-column
+                        prop="name"
+                        :show-overflow-tooltip="true"
+                        label="操作"
+                        fixed="right"
+                        align="center"
+                        width="88"
+                        class-name="table-actions"
+                      >
                         <template #default="tool">
-                          <el-button type="text" @click="handleDownload(tool.row.ossId)">下载</el-button>
+                          <div class="table-action-buttons is-icon">
+                            <el-tooltip content="下载" placement="top">
+                              <el-button
+                                data-action="export"
+                                type="success"
+                                @click="handleDownload(tool.row.ossId)"
+                                icon="Download"
+                                link
+                                aria-label="下载"
+                              />
+                            </el-tooltip>
+                          </div>
                         </template>
                       </el-table-column>
                     </el-table>

@@ -8,7 +8,17 @@
       <div v-else class="head-box-title">消息盒子</div>
       <div class="head-box-actions">
         <template v-if="view === 'unread'">
-          <el-button class="head-box-toggle" type="primary" plain size="small" :disabled="busy || !currentNewsList.length" @click="readAll">当前列表已读</el-button>
+          <el-button
+            data-action="submit"
+            class="head-box-toggle"
+            type="primary"
+            plain
+            size="small"
+            :disabled="busy || !currentNewsList.length"
+            @click="readAll"
+          >
+            当前列表已读
+          </el-button>
         </template>
         <template v-else>
           <el-radio-group v-model="historyFilter" size="small" aria-label="阅读状态">
@@ -16,10 +26,27 @@
             <el-radio-button value="unread">未读</el-radio-button>
             <el-radio-button value="read">已读</el-radio-button>
           </el-radio-group>
-          <el-button class="head-box-toggle" type="primary" plain size="small" :disabled="historyLoading" @click="refreshHistory">刷新</el-button>
+          <el-button
+            data-action="sync"
+            class="head-box-toggle"
+            type="primary"
+            plain
+            size="small"
+            :disabled="historyLoading"
+            @click="refreshHistory"
+          >
+            刷新
+          </el-button>
         </template>
         <el-tooltip v-if="!expanded" content="展开消息盒子" placement="top">
-          <el-button aria-label="展开消息盒子" type="primary" link icon="FullScreen" @click="emit('expand')" />
+          <el-button
+            data-action="view"
+            aria-label="展开消息盒子"
+            type="primary"
+            link
+            icon="FullScreen"
+            @click="emit('expand')"
+          />
         </el-tooltip>
       </div>
     </div>
@@ -30,7 +57,7 @@
     </el-tabs>
     <div v-loading="isLoading" class="content-box">
       <el-empty v-if="showLoadError" description="消息加载失败">
-        <el-button type="primary" link @click="reloadList">重新加载</el-button>
+        <el-button data-action="sync" type="primary" link @click="reloadList">重新加载</el-button>
       </el-empty>
       <template v-else-if="displayedMessages.length > 0">
         <div
@@ -51,6 +78,7 @@
               <div class="message-actions">
                 <el-button
                   v-if="canExpandMessage(v.messageId)"
+                  data-action="view"
                   class="detail-action"
                   type="primary"
                   link
@@ -64,7 +92,16 @@
                     <ArrowDown v-else />
                   </el-icon>
                 </el-button>
-                <el-button v-if="v.path" class="detail-action" type="primary" link size="small" :disabled="busy" @click="openNotice(v)">
+                <el-button
+                  data-action="view"
+                  v-if="v.path"
+                  class="detail-action"
+                  type="primary"
+                  link
+                  size="small"
+                  :disabled="busy"
+                  @click="openNotice(v)"
+                >
                   查看详情
                   <el-icon><ArrowRight /></el-icon>
                 </el-button>
@@ -74,7 +111,16 @@
             <div v-if="v.content" class="content-box-msg" v-html="safeContents[String(v.messageId)] || ''"></div>
             <div class="content-box-footer">
               <span class="content-box-time">{{ v.time }}</span>
-              <el-button v-if="!v.read && v.messageId != null" class="read-action" type="primary" link size="small" :disabled="busy || isLoading" @click="markRead(v)">
+              <el-button
+                v-if="!v.read && v.messageId != null"
+                data-action="submit"
+                class="read-action"
+                type="primary"
+                link
+                size="small"
+                :disabled="busy || isLoading"
+                @click="markRead(v)"
+              >
                 {{ view === 'history' ? '标记已读' : '已读' }}
               </el-button>
             </div>
@@ -97,14 +143,14 @@
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbUserNews">
-import router from '@/router';
 import type { MessageHistoryVO } from '@/api/system/message/types';
-import { useNoticeStore } from '@/store/modules/notice';
 import type { NoticeItem } from '@/store/modules/notice';
 import { getMessageList, markMessagesRead } from '@/api/system/message';
-import { NOTICE_GROUP } from '@/utils/push-message';
-import { initMessageBox } from '@/utils/push';
+import router from '@/router';
+import { useNoticeStore } from '@/store/modules/notice';
 import { resolveOssContent } from '@/utils/ossContent';
+import { initMessageBox } from '@/utils/push';
+import { NOTICE_GROUP } from '@/utils/push-message';
 import { sanitizeHtml } from '@/utils/sanitize';
 
 withDefaults(defineProps<{ expanded?: boolean }>(), { expanded: false });
@@ -224,14 +270,16 @@ const currentNewsList = computed(() => {
   });
 });
 
-const displayedMessages = computed(() => view.value === 'history'
-  ? historyRows.value.map(item => ({ ...item, read: item.readStatus === 1, time: item.createTime ?? '' }))
-  : currentNewsList.value);
+const displayedMessages = computed(() =>
+  view.value === 'history'
+    ? historyRows.value.map(item => ({ ...item, read: item.readStatus === 1, time: item.createTime ?? '' }))
+    : currentNewsList.value
+);
 type DisplayedMessage = Pick<NoticeItem, 'messageId' | 'read' | 'path'>;
 
-const isLoading = computed(() => view.value === 'history' ? historyLoading.value : loading.value);
-const showLoadError = computed(() => view.value === 'history' ? historyFailed.value : loadFailed.value);
-const reloadList = () => view.value === 'history' ? refreshHistory() : refreshMessages();
+const isLoading = computed(() => (view.value === 'history' ? historyLoading.value : loading.value));
+const showLoadError = computed(() => (view.value === 'history' ? historyFailed.value : loadFailed.value));
+const reloadList = () => (view.value === 'history' ? refreshHistory() : refreshMessages());
 
 const isMessageExpanded = (messageId?: string | number) => {
   return messageId != null && expandedMessageIds.value.has(String(messageId));
@@ -260,12 +308,16 @@ const measureExpandableMessages = () => {
   box.querySelectorAll<HTMLElement>('.content-box-item').forEach(item => {
     const messageId = item.dataset.messageId;
     if (!messageId || item.classList.contains('is-message-expanded')) return;
-    const clipped = Array.from(item.querySelectorAll<HTMLElement>('.content-box-message, .content-box-msg'))
-      .some(element => element.scrollHeight > element.clientHeight + 1);
+    const clipped = Array.from(item.querySelectorAll<HTMLElement>('.content-box-message, .content-box-msg')).some(
+      element => element.scrollHeight > element.clientHeight + 1
+    );
     if (clipped) next.add(messageId);
   });
   expandedMessageIds.value.forEach(messageId => next.add(messageId));
-  if (next.size === expandableMessageIds.value.size && [...next].every(messageId => expandableMessageIds.value.has(messageId))) {
+  if (
+    next.size === expandableMessageIds.value.size &&
+    [...next].every(messageId => expandableMessageIds.value.has(messageId))
+  ) {
     return;
   }
   expandableMessageIds.value = next;
@@ -291,23 +343,34 @@ const syncAfterRead = () => {
 };
 
 // 消息正文可能包含富文本和 OSS 标记；仅在列表变化时解析，过期结果不覆盖新列表。
-watch(displayedMessages, async (items, _previous, onCleanup) => {
-  let cancelled = false;
-  onCleanup(() => { cancelled = true; });
-  const contents = await Promise.all(items.filter(item => item.content && item.messageId != null).map(async item => {
-    const html = await resolveOssContent(item.content!);
-    return [String(item.messageId), sanitizeHtml(html)] as const;
-  }));
-  if (!cancelled) {
-    safeContents.value = Object.fromEntries(contents);
-    await nextTick();
-    if (!cancelled) measureExpandableMessages();
-  }
-}, { immediate: true });
+watch(
+  displayedMessages,
+  async (items, _previous, onCleanup) => {
+    let cancelled = false;
+    onCleanup(() => {
+      cancelled = true;
+    });
+    const contents = await Promise.all(
+      items
+        .filter(item => item.content && item.messageId != null)
+        .map(async item => {
+          const html = await resolveOssContent(item.content!);
+          return [String(item.messageId), sanitizeHtml(html)] as const;
+        })
+    );
+    if (!cancelled) {
+      safeContents.value = Object.fromEntries(contents);
+      await nextTick();
+      if (!cancelled) measureExpandableMessages();
+    }
+  },
+  { immediate: true }
+);
 
 const emptyDescription = computed(() => {
   if (view.value === 'history') {
-    const categoryName = activeTab.value === NOTICE_GROUP.NOTICE ? '通知' : activeTab.value === NOTICE_GROUP.WORKFLOW ? '工作' : '系统';
+    const categoryName =
+      activeTab.value === NOTICE_GROUP.NOTICE ? '通知' : activeTab.value === NOTICE_GROUP.WORKFLOW ? '工作' : '系统';
     if (historyFilter.value === 'read') return `暂无已读${categoryName}消息`;
     if (historyFilter.value === 'unread') return `暂无未读${categoryName}消息`;
     return `暂无${categoryName}消息记录`;
@@ -565,7 +628,6 @@ const readAll = async () => {
         font-weight: 600;
         color: var(--app-accent-strong);
       }
-
     }
   }
 

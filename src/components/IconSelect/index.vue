@@ -28,7 +28,7 @@
             clearable
             @keyup.enter="applyCustomIcon"
           />
-          <el-button type="primary" plain @click="applyCustomIcon">使用</el-button>
+          <el-button data-action="submit" type="primary" plain @click="applyCustomIcon">使用</el-button>
         </div>
       </div>
 

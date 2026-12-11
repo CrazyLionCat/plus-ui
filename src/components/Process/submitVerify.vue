@@ -24,7 +24,7 @@
         />
       </el-form-item>
       <el-form-item label="抄送" v-if="buttonObj.copy">
-        <el-button type="primary" icon="Plus" circle @click="openUserSelectCopy" />
+        <el-button data-action="add" type="primary" icon="Plus" circle @click="openUserSelectCopy" />
         <el-tag
           v-for="user in selectCopyUserList"
           :key="user.userId"
@@ -45,7 +45,7 @@
           <el-input v-if="false" v-model="form.assigneeMap[item.nodeCode]" />
           <el-input placeholder="请选择审批人" readonly v-model="nickName[item.nodeCode]">
             <template v-slot:append>
-              <el-button @click="choosePeople(item)" icon="search">选择</el-button>
+              <el-button data-action="view" @click="choosePeople(item)" icon="search">选择</el-button>
             </template>
           </el-input>
         </div>
@@ -56,8 +56,11 @@
     </el-form>
     <template #footer>
       <span class="dialog-footer">
-        <el-button :disabled="buttonDisabled" type="primary" @click="handleCompleteTask">提交</el-button>
+        <el-button data-action="submit" :disabled="buttonDisabled" type="primary" @click="handleCompleteTask">
+          提交
+        </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && buttonObj.trust"
           :disabled="buttonDisabled"
           type="primary"
@@ -66,6 +69,7 @@
           委托
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && buttonObj.transfer"
           :disabled="buttonDisabled"
           type="primary"
@@ -74,6 +78,7 @@
           转办
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0 && buttonObj.addSign"
           :disabled="buttonDisabled"
           type="primary"
@@ -82,6 +87,7 @@
           加签
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0 && buttonObj.subSign"
           :disabled="buttonDisabled"
           type="primary"
@@ -90,6 +96,7 @@
           减签
         </el-button>
         <el-button
+          data-action="danger"
           v-if="task.flowStatus === 'waiting' && buttonObj.termination"
           :disabled="buttonDisabled"
           type="danger"
@@ -98,6 +105,7 @@
           终止
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && buttonObj.back"
           :disabled="buttonDisabled"
           type="danger"
@@ -105,7 +113,7 @@
         >
           退回
         </el-button>
-        <el-button :disabled="buttonDisabled" @click="cancel">取消</el-button>
+        <el-button data-action="cancel" :disabled="buttonDisabled" @click="cancel">取消</el-button>
       </span>
     </template>
     <!-- 抄送 -->
@@ -163,8 +171,10 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer" style="float: right; padding-bottom: 20px">
-          <el-button :disabled="backButtonDisabled" type="primary" @click="handleBackProcess">确认</el-button>
-          <el-button :disabled="backButtonDisabled" @click="backVisible = false">取消</el-button>
+          <el-button data-action="submit" :disabled="backButtonDisabled" type="primary" @click="handleBackProcess">
+            确认
+          </el-button>
+          <el-button data-action="cancel" :disabled="backButtonDisabled" @click="backVisible = false">取消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -182,11 +192,21 @@
         <el-table :data="deleteUserList" border>
           <el-table-column prop="nodeName" label="任务名称" />
           <el-table-column prop="nickName" label="办理人" />
-          <el-table-column label="操作" align="center" width="160">
+          <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
             <template #default="scope">
-              <el-button type="danger" size="small" icon="Delete" @click="deleteMultiInstanceUser(scope.row)">
-                删除
-              </el-button>
+              <div class="table-action-buttons is-icon">
+                <el-tooltip content="删除" placement="top">
+                  <el-button
+                    data-action="danger"
+                    type="danger"
+                    size="small"
+                    icon="Delete"
+                    @click="deleteMultiInstanceUser(scope.row)"
+                    link
+                    aria-label="删除"
+                  />
+                </el-tooltip>
+              </div>
             </template>
           </el-table-column>
         </el-table>

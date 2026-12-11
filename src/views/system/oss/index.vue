@@ -45,8 +45,8 @@
             <el-input v-model="queryParams.service" placeholder="请输入服务商" clearable @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -61,13 +61,28 @@
             <p>共 {{ total }} 条记录，支持文件上传、预览切换和 OSS 配置跳转。</p>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleFile">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:oss:upload']"
+              type="primary"
+              plain
+              icon="Upload"
+              @click="handleFile"
+            >
               上传文件
             </el-button>
-            <el-button v-hasPermi="['system:oss:upload']" type="primary" plain icon="Upload" @click="handleImage">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:oss:upload']"
+              type="primary"
+              plain
+              icon="Upload"
+              @click="handleImage"
+            >
               上传图片
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['system:oss:remove']"
               type="danger"
               plain
@@ -78,6 +93,7 @@
               删除
             </el-button>
             <el-button
+              data-action="view"
               v-hasPermi="['system:oss:edit']"
               :type="previewListResource ? 'danger' : 'warning'"
               plain
@@ -86,6 +102,7 @@
               预览开关 : {{ previewListResource ? '禁用' : '启用' }}
             </el-button>
             <el-button
+              data-action="edit"
               v-hasPermi="['system:ossConfig:list']"
               type="info"
               plain
@@ -133,26 +150,30 @@
         </el-table-column>
         <el-table-column label="上传人" align="center" prop="createByName" />
         <el-table-column label="服务商" align="center" prop="service" sortable="custom" />
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="120" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip content="下载" placement="top">
-              <el-button
-                v-hasPermi="['system:oss:download']"
-                link
-                type="primary"
-                icon="Download"
-                @click="handleDownload(scope.row)"
-              ></el-button>
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top">
-              <el-button
-                v-hasPermi="['system:oss:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              ></el-button>
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="下载" placement="top">
+                <el-button
+                  data-action="export"
+                  v-hasPermi="['system:oss:download']"
+                  link
+                  type="success"
+                  icon="Download"
+                  @click="handleDownload(scope.row)"
+                ></el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
+                <el-button
+                  data-action="danger"
+                  v-hasPermi="['system:oss:remove']"
+                  link
+                  type="danger"
+                  icon="Delete"
+                  @click="handleDelete(scope.row)"
+                ></el-button>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -175,8 +196,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button data-action="submit" :loading="buttonLoading" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel">取 消</el-button>
         </div>
       </template>
     </el-dialog>

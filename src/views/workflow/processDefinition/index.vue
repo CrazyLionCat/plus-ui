@@ -43,8 +43,8 @@
                 />
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
               </el-form-item>
             </el-form>
           </el-card>
@@ -56,10 +56,17 @@
                 <h3>流程定义</h3>
               </div>
               <div class="toolbar-actions">
-                <el-button v-hasPermi="['workflow:definition:add']" type="primary" icon="Plus" @click="handleAdd()">
+                <el-button
+                  data-action="add"
+                  v-hasPermi="['workflow:definition:add']"
+                  type="primary"
+                  icon="Plus"
+                  @click="handleAdd()"
+                >
                   添加
                 </el-button>
                 <el-button
+                  data-action="danger"
                   v-hasPermi="['workflow:definition:remove']"
                   type="danger"
                   icon="Delete"
@@ -69,6 +76,7 @@
                   删除
                 </el-button>
                 <el-button
+                  data-action="add"
                   v-hasPermi="['workflow:definition:import']"
                   type="primary"
                   icon="UploadFilled"
@@ -77,6 +85,7 @@
                   部署流程文件
                 </el-button>
                 <el-button
+                  data-action="export"
                   v-hasPermi="['workflow:definition:export']"
                   type="warning"
                   icon="Download"
@@ -144,68 +153,71 @@
                   <el-tag v-else type="danger">失效</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column
-                fixed="right"
-                label="操作"
-                align="center"
-                width="236"
-                class-name="small-padding fixed-width"
-              >
+              <el-table-column label="操作" fixed="right" align="center" width="192" class-name="table-actions">
                 <template #default="scope">
-                  <div class="process-action-group">
-                    <el-button
-                      v-hasPermi="['workflow:definition:remove']"
-                      link
-                      type="primary"
-                      size="small"
-                      icon="Delete"
-                      @click="handleDelete(scope.row)"
-                    >
-                      删除流程
-                    </el-button>
-                    <el-button
-                      v-hasPermi="['workflow:definition:copy']"
-                      link
-                      type="primary"
-                      size="small"
-                      icon="CopyDocument"
-                      @click="handleCopyDef(scope.row)"
-                    >
-                      复制流程
-                    </el-button>
-                    <el-button
-                      v-hasPermi="['workflow:definition:query']"
-                      link
-                      type="primary"
-                      v-if="scope.row.isPublish === 0"
-                      icon="Pointer"
-                      size="small"
-                      @click="design(scope.row)"
-                    >
-                      流程设计
-                    </el-button>
-                    <el-button
-                      v-hasPermi="['workflow:definition:query']"
-                      link
-                      type="primary"
-                      v-else
-                      icon="View"
-                      size="small"
-                      @click="designView(scope.row)"
-                    >
-                      查看流程
-                    </el-button>
-                    <el-button
-                      v-hasPermi="['workflow:definition:publish']"
-                      link
-                      type="primary"
-                      v-if="scope.row.isPublish !== 1"
-                      size="small"
-                      icon="CircleCheck"
-                      @click="handlePublish(scope.row)"
-                    >
-                      发布流程
-                    </el-button>
+                  <div class="table-action-buttons is-icon">
+                    <div class="process-action-group">
+                      <el-tooltip content="删除流程" placement="top">
+                        <el-button
+                          data-action="danger"
+                          v-hasPermi="['workflow:definition:remove']"
+                          link
+                          type="danger"
+                          size="small"
+                          icon="Delete"
+                          @click="handleDelete(scope.row)"
+                          aria-label="删除流程"
+                        />
+                      </el-tooltip>
+                      <el-tooltip content="复制流程" placement="top">
+                        <el-button
+                          data-action="copy"
+                          v-hasPermi="['workflow:definition:copy']"
+                          link
+                          type="primary"
+                          size="small"
+                          icon="CopyDocument"
+                          @click="handleCopyDef(scope.row)"
+                          aria-label="复制流程"
+                        />
+                      </el-tooltip>
+                      <el-tooltip content="流程设计" placement="top" v-if="scope.row.isPublish === 0">
+                        <el-button
+                          data-action="edit"
+                          v-hasPermi="['workflow:definition:query']"
+                          link
+                          type="primary"
+                          icon="Pointer"
+                          size="small"
+                          @click="design(scope.row)"
+                          aria-label="流程设计"
+                        />
+                      </el-tooltip>
+                      <el-tooltip content="查看流程" placement="top" v-else>
+                        <el-button
+                          data-action="view"
+                          v-hasPermi="['workflow:definition:query']"
+                          link
+                          type="info"
+                          icon="View"
+                          size="small"
+                          @click="designView(scope.row)"
+                          aria-label="查看流程"
+                        />
+                      </el-tooltip>
+                      <el-tooltip content="发布流程" placement="top" v-if="scope.row.isPublish !== 1">
+                        <el-button
+                          data-action="submit"
+                          v-hasPermi="['workflow:definition:publish']"
+                          link
+                          type="success"
+                          size="small"
+                          icon="CircleCheck"
+                          @click="handlePublish(scope.row)"
+                          aria-label="发布流程"
+                        />
+                      </el-tooltip>
+                    </div>
                   </div>
                 </template>
               </el-table-column>
@@ -303,8 +315,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button @click="closeModelDialog()">取消</el-button>
-          <el-button type="primary" @click="handleSubmit">保存</el-button>
+          <el-button data-action="cancel" @click="closeModelDialog()">取消</el-button>
+          <el-button data-action="submit" type="primary" @click="handleSubmit">保存</el-button>
         </div>
       </template>
     </el-dialog>
@@ -653,31 +665,6 @@ const handleExportDef = () => {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.process-action-group {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 2px 0;
-}
-
-.process-action-group :deep(.el-button.is-link) {
-  width: auto !important;
-  min-width: 0 !important;
-  height: 30px !important;
-  padding: 0 10px !important;
-  border-radius: 10px !important;
-  background: rgba(53, 109, 255, 0.08) !important;
-}
-
-.process-action-group :deep(.el-button.is-link + .el-button.is-link) {
-  margin-left: 0 !important;
-}
-
-.process-action-group :deep(.el-button .el-icon) {
-  margin-right: 4px;
 }
 
 .definition-form {

@@ -2,7 +2,9 @@
   <div class="user-info-head">
     <button type="button" class="avatar-button" title="修改头像" aria-label="修改头像" @click="editCropper">
       <img :src="userStore.avatar" alt="用户头像" class="img-circle img-lg" />
-      <span class="avatar-overlay" aria-hidden="true"><el-icon><Camera /></el-icon></span>
+      <span class="avatar-overlay" aria-hidden="true">
+        <el-icon><Camera /></el-icon>
+      </span>
     </button>
     <el-dialog
       v-model="open"
@@ -23,45 +25,109 @@
             <div v-if="imageError" class="crop-error">图片加载失败，请重新选择图片</div>
           </div>
           <div class="crop-tools">
-            <el-upload ref="imageUploadRef" accept="image/jpeg,image/png,image/webp" :auto-upload="false" :show-file-list="false" :on-change="selectImage" :disabled="saving || imageLoading">
-              <el-button :disabled="saving" icon="Upload">选择图片</el-button>
+            <el-upload
+              ref="imageUploadRef"
+              accept="image/jpeg,image/png,image/webp"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="selectImage"
+              :disabled="saving || imageLoading"
+            >
+              <el-button data-action="edit" :disabled="saving" icon="Upload">选择图片</el-button>
             </el-upload>
             <el-button-group>
-              <el-button icon="Plus" title="放大" aria-label="放大" :disabled="!canEdit" @click="transformImage('zoom', 0.1)" />
-              <el-button icon="Minus" title="缩小" aria-label="缩小" :disabled="!canEdit" @click="transformImage('zoom', -0.1)" />
-              <el-button icon="RefreshLeft" title="向左旋转" aria-label="向左旋转" :disabled="!canEdit" @click="transformImage('rotate', -90)" />
-              <el-button icon="RefreshRight" title="向右旋转" aria-label="向右旋转" :disabled="!canEdit" @click="transformImage('rotate', 90)" />
+              <el-button
+                data-action="edit"
+                icon="Plus"
+                title="放大"
+                aria-label="放大"
+                :disabled="!canEdit"
+                @click="transformImage('zoom', 0.1)"
+              />
+              <el-button
+                data-action="edit"
+                icon="Minus"
+                title="缩小"
+                aria-label="缩小"
+                :disabled="!canEdit"
+                @click="transformImage('zoom', -0.1)"
+              />
+              <el-button
+                data-action="edit"
+                icon="RefreshLeft"
+                title="向左旋转"
+                aria-label="向左旋转"
+                :disabled="!canEdit"
+                @click="transformImage('rotate', -90)"
+              />
+              <el-button
+                data-action="edit"
+                icon="RefreshRight"
+                title="向右旋转"
+                aria-label="向右旋转"
+                :disabled="!canEdit"
+                @click="transformImage('rotate', 90)"
+              />
             </el-button-group>
           </div>
         </div>
         <div class="preview-section">
           <span class="preview-label">预览</span>
           <div class="avatar-preview">
-            <canvas ref="previewCanvas" width="128" height="128" class="preview-canvas" aria-label="头像裁剪预览"></canvas>
+            <canvas
+              ref="previewCanvas"
+              width="128"
+              height="128"
+              class="preview-canvas"
+              aria-label="头像裁剪预览"
+            ></canvas>
             <el-icon v-if="!imageReady"><User /></el-icon>
           </div>
         </div>
       </div>
-      <el-form v-if="hasChanges" ref="avatarFormRef" :model="avatarForm" :rules="avatarRules" :disabled="saving" label-position="top" class="avatar-password" @submit.prevent="saveAvatar">
+      <el-form
+        v-if="hasChanges"
+        ref="avatarFormRef"
+        :model="avatarForm"
+        :rules="avatarRules"
+        :disabled="saving"
+        label-position="top"
+        class="avatar-password"
+        @submit.prevent="saveAvatar"
+      >
         <el-form-item label="登录密码" prop="password">
-          <el-input v-model="avatarForm.password" type="password" show-password autocomplete="current-password" placeholder="请输入当前登录密码" />
+          <el-input
+            v-model="avatarForm.password"
+            type="password"
+            show-password
+            autocomplete="current-password"
+            placeholder="请输入当前登录密码"
+          />
         </el-form-item>
       </el-form>
       <el-progress v-if="saving" :percentage="50" indeterminate :show-text="false" />
       <template #footer>
-        <el-button :disabled="saving" @click="open = false">取消</el-button>
-        <el-button type="primary" :loading="saving" :disabled="!canEdit || !hasChanges" @click="saveAvatar">保存</el-button>
+        <el-button data-action="cancel" :disabled="saving" @click="open = false">取消</el-button>
+        <el-button
+          data-action="submit"
+          type="primary"
+          :loading="saving"
+          :disabled="!canEdit || !hasChanges"
+          @click="saveAvatar"
+        >
+          保存
+        </el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useResizeObserver } from '@vueuse/core';
 import type { UploadFile, UploadInstance } from 'element-plus';
+import { useResizeObserver } from '@vueuse/core';
 import Cropper from 'cropperjs';
-import { uploadOss } from '@/api/system/oss';
 import type { OssUploadVO } from '@/api/system/oss/types';
+import { uploadOss } from '@/api/system/oss';
 import { getUserProfile, updateUserProfile } from '@/api/system/user';
 import modal from '@/plugins/modal';
 import { useUserStore } from '@/store/modules/user';
@@ -261,11 +327,21 @@ useResizeObserver(cropperHost, () => {
   const centerY = image.offsetHeight / 2;
   resizing = true;
   try {
-    image.$setTransform(a * scale, b * scale, c * scale, d * scale,
+    image.$setTransform(
+      a * scale,
+      b * scale,
+      c * scale,
+      d * scale,
       (centerX + e) * scale + offsetX - centerX,
-      (centerY + f) * scale + offsetY - centerY);
-    selection.$change(selection.x * scale + offsetX, selection.y * scale + offsetY,
-      selection.width * scale, selection.height * scale, 1);
+      (centerY + f) * scale + offsetY - centerY
+    );
+    selection.$change(
+      selection.x * scale + offsetX,
+      selection.y * scale + offsetY,
+      selection.width * scale,
+      selection.height * scale,
+      1
+    );
   } finally {
     resizing = false;
   }
@@ -290,7 +366,8 @@ const selectImage = async (file: UploadFile) => {
     await initializeCropper(file.raw);
     if (open.value && imageReady.value) hasChanges.value = true;
   } catch (error) {
-    if (open.value && version === loadVersion) modal.msgError(error instanceof Error ? error.message : '无法读取图片，请重新选择');
+    if (open.value && version === loadVersion)
+      modal.msgError(error instanceof Error ? error.message : '无法读取图片，请重新选择');
   } finally {
     // 上传组件无需保留原文件列表，裁剪器已持有当前图片的独立地址。
     imageUploadRef.value?.clearFiles();
@@ -298,10 +375,14 @@ const selectImage = async (file: UploadFile) => {
   }
 };
 
-watch(saving, value => {
-  const canvas = cropper?.getCropperCanvas();
-  if (canvas) canvas.disabled = value;
-}, { flush: 'sync' });
+watch(
+  saving,
+  value => {
+    const canvas = cropper?.getCropperCanvas();
+    if (canvas) canvas.disabled = value;
+  },
+  { flush: 'sync' }
+);
 
 /** 优先导出固定尺寸 WebP，浏览器不支持时使用其返回的 PNG；未改变裁剪时复用上传结果。 */
 const saveAvatar = async () => {
@@ -314,16 +395,24 @@ const saveAvatar = async () => {
   try {
     const version = cropVersion;
     if (!uploadedAvatar || uploadedAvatar.version !== version) {
-      const blob = await selection.$toCanvas({ width: 256, height: 256 })
-        .then(canvas => new Promise<Blob>((resolve, reject) => {
-          canvas.toBlob(value => {
-            if (value) {
-              resolve(value);
-            } else {
-              reject(new Error('头像导出失败'));
-            }
-          }, 'image/webp', 0.85);
-        }))
+      const blob = await selection
+        .$toCanvas({ width: 256, height: 256 })
+        .then(
+          canvas =>
+            new Promise<Blob>((resolve, reject) => {
+              canvas.toBlob(
+                value => {
+                  if (value) {
+                    resolve(value);
+                  } else {
+                    reject(new Error('头像导出失败'));
+                  }
+                },
+                'image/webp',
+                0.85
+              );
+            })
+        )
         .catch(() => {
           modal.msgError('头像导出失败，请重新选择图片');
           return null;
@@ -360,7 +449,7 @@ const saveAvatar = async () => {
     open.value = false;
     modal.msgSuccess('修改成功');
   } catch (error) {
-    if (!isHandledRequestError(error)) modal.msgError(await extractErrorMessage(error) || '头像保存失败，请重试');
+    if (!isHandledRequestError(error)) modal.msgError((await extractErrorMessage(error)) || '头像保存失败，请重试');
   } finally {
     saving.value = false;
   }
@@ -382,28 +471,138 @@ onBeforeUnmount(reset);
 </script>
 
 <style lang="scss" scoped>
-.user-info-head { position: relative; display: inline-block; width: 120px; height: 120px; }
-.avatar-button { display: block; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
-.img-circle { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: 4px solid var(--app-surface-border); box-shadow: var(--app-shadow-sm); }
-.avatar-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 24px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
-.avatar-button:hover .avatar-overlay, .avatar-button:focus-visible .avatar-overlay { opacity: 1; }
-.avatar-editor { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 24px; }
-.crop-section { min-width: 0; }
-.crop-stage { position: relative; height: 300px; overflow: hidden; border-radius: var(--app-radius-md); background: var(--app-elevated-soft-bg); }
-.crop-stage.is-saving { pointer-events: none; }
-.crop-error { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; background: var(--app-elevated-soft-bg); color: var(--el-text-color-secondary); font-size: 13px; }
-.crop-tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 12px; }
-.preview-section { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 16px; }
-.preview-label { color: var(--el-text-color-secondary); font-size: 13px; }
-.avatar-preview { position: relative; width: 128px; height: 128px; overflow: hidden; border-radius: 50%; background: var(--app-elevated-soft-bg); box-shadow: 0 0 0 1px var(--app-surface-border); }
-.avatar-preview > .el-icon { width: 100%; height: 100%; color: var(--el-text-color-placeholder); font-size: 40px; }
-.cropper-host, .preview-canvas { width: 100%; height: 100%; }
-.preview-canvas { display: block; }
-.avatar-preview > .el-icon { position: absolute; inset: 0; }
-.avatar-password { margin-top: 20px; }
+.user-info-head {
+  position: relative;
+  display: inline-block;
+  width: 120px;
+  height: 120px;
+}
+.avatar-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.img-circle {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 4px solid var(--app-surface-border);
+  box-shadow: var(--app-shadow-sm);
+}
+.avatar-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 24px;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.avatar-button:hover .avatar-overlay,
+.avatar-button:focus-visible .avatar-overlay {
+  opacity: 1;
+}
+.avatar-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  gap: 24px;
+}
+.crop-section {
+  min-width: 0;
+}
+.crop-stage {
+  position: relative;
+  height: 300px;
+  overflow: hidden;
+  border-radius: var(--app-radius-md);
+  background: var(--app-elevated-soft-bg);
+}
+.crop-stage.is-saving {
+  pointer-events: none;
+}
+.crop-error {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--app-elevated-soft-bg);
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.crop-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+}
+.preview-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+}
+.preview-label {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.avatar-preview {
+  position: relative;
+  width: 128px;
+  height: 128px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--app-elevated-soft-bg);
+  box-shadow: 0 0 0 1px var(--app-surface-border);
+}
+.avatar-preview > .el-icon {
+  width: 100%;
+  height: 100%;
+  color: var(--el-text-color-placeholder);
+  font-size: 40px;
+}
+.cropper-host,
+.preview-canvas {
+  width: 100%;
+  height: 100%;
+}
+.preview-canvas {
+  display: block;
+}
+.avatar-preview > .el-icon {
+  position: absolute;
+  inset: 0;
+}
+.avatar-password {
+  margin-top: 20px;
+}
 @media (max-width: 600px) {
-  .avatar-editor { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .crop-stage { height: 240px; }
-  .preview-section { flex-direction: row; justify-content: center; padding-top: 0; }
+  .avatar-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .crop-stage {
+    height: 240px;
+  }
+  .preview-section {
+    flex-direction: row;
+    justify-content: center;
+    padding-top: 0;
+  }
 }
 </style>

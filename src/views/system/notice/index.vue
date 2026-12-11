@@ -33,8 +33,8 @@
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -49,10 +49,18 @@
             <p>共 {{ total }} 条记录，支持类型筛选、内容编辑和状态管理。</p>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['system:notice:add']" type="primary" plain icon="Plus" @click="handleAdd">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:notice:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleAdd"
+            >
               新增
             </el-button>
             <el-button
+              data-action="edit"
               v-hasPermi="['system:notice:edit']"
               type="success"
               plain
@@ -63,6 +71,7 @@
               修改
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['system:notice:remove']"
               type="danger"
               plain
@@ -103,29 +112,33 @@
             <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="156" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip content="详情" placement="top">
-              <el-button link type="primary" icon="View" @click="handleDetail(scope.row)"></el-button>
-            </el-tooltip>
-            <el-tooltip content="修改" placement="top">
-              <el-button
-                v-hasPermi="['system:notice:edit']"
-                link
-                type="primary"
-                icon="Edit"
-                @click="handleUpdate(scope.row)"
-              ></el-button>
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top">
-              <el-button
-                v-hasPermi="['system:notice:remove']"
-                link
-                type="primary"
-                icon="Delete"
-                @click="handleDelete(scope.row)"
-              ></el-button>
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="详情" placement="top">
+                <el-button data-action="view" link type="info" icon="View" @click="handleDetail(scope.row)"></el-button>
+              </el-tooltip>
+              <el-tooltip content="修改" placement="top">
+                <el-button
+                  data-action="edit"
+                  v-hasPermi="['system:notice:edit']"
+                  link
+                  type="primary"
+                  icon="Edit"
+                  @click="handleUpdate(scope.row)"
+                ></el-button>
+              </el-tooltip>
+              <el-tooltip content="删除" placement="top">
+                <el-button
+                  data-action="danger"
+                  v-hasPermi="['system:notice:remove']"
+                  link
+                  type="danger"
+                  icon="Delete"
+                  @click="handleDelete(scope.row)"
+                ></el-button>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -184,8 +197,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel">取 消</el-button>
         </div>
       </template>
     </el-dialog>

@@ -8,10 +8,10 @@
         :content="showSearch ? '隐藏搜索' : '显示搜索'"
         placement="top"
       >
-        <el-button circle icon="Search" @click="toggleSearch()" />
+        <el-button data-action="view" circle icon="Search" @click="toggleSearch()" />
       </el-tooltip>
       <el-tooltip class="item" effect="dark" content="刷新" placement="top">
-        <el-button circle icon="Refresh" @click="refresh()" />
+        <el-button data-action="sync" circle icon="Refresh" @click="refresh()" />
       </el-tooltip>
       <el-tooltip v-if="columns" class="item" effect="dark" content="显示/隐藏列" placement="top">
         <div class="show-btn">
@@ -26,7 +26,7 @@
               @check="columnChange"
             ></el-tree>
             <template #reference>
-              <el-button circle icon="Menu" />
+              <el-button data-action="view" circle icon="Menu" />
             </template>
           </el-popover>
         </div>

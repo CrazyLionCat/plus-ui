@@ -75,8 +75,8 @@
                 ></el-date-picker>
               </el-form-item>
               <el-form-item>
-                <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+                <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
               </el-form-item>
             </el-form>
           </el-card>
@@ -91,10 +91,18 @@
                 <p>共 {{ total }} 条记录，支持部门筛选、状态切换、导入导出和角色分配。</p>
               </div>
               <div class="toolbar-actions">
-                <el-button v-has-permi="['system:user:add']" type="primary" plain icon="Plus" @click="handleAdd()">
+                <el-button
+                  data-action="add"
+                  v-has-permi="['system:user:add']"
+                  type="primary"
+                  plain
+                  icon="Plus"
+                  @click="handleAdd()"
+                >
                   新增
                 </el-button>
                 <el-button
+                  data-action="edit"
                   v-has-permi="['system:user:edit']"
                   type="success"
                   plain
@@ -105,6 +113,7 @@
                   修改
                 </el-button>
                 <el-button
+                  data-action="danger"
                   v-has-permi="['system:user:remove']"
                   type="danger"
                   plain
@@ -115,6 +124,7 @@
                   删除
                 </el-button>
                 <el-button
+                  data-action="warn"
                   v-hasPermi="['system:user:edit']"
                   type="warning"
                   plain
@@ -125,7 +135,7 @@
                   解锁
                 </el-button>
                 <el-dropdown class="mt-[1px]">
-                  <el-button plain type="info">
+                  <el-button data-action="view" plain type="info">
                     更多
                     <el-icon class="el-icon--right"><arrow-down /></el-icon>
                   </el-button>
@@ -216,46 +226,52 @@
               </template>
             </el-table-column>
 
-            <el-table-column label="操作" fixed="right" width="180" class-name="small-padding fixed-width">
+            <el-table-column label="操作" fixed="right" align="center" width="192" class-name="table-actions">
               <template #default="scope">
-                <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="修改" placement="top">
-                  <el-button
-                    v-hasPermi="['system:user:edit']"
-                    link
-                    type="primary"
-                    icon="Edit"
-                    @click="handleUpdate(scope.row)"
-                  ></el-button>
-                </el-tooltip>
-                <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="删除" placement="top">
-                  <el-button
-                    v-hasPermi="['system:user:remove']"
-                    link
-                    type="primary"
-                    icon="Delete"
-                    @click="handleDelete(scope.row)"
-                  ></el-button>
-                </el-tooltip>
+                <div class="table-action-buttons is-icon">
+                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="修改" placement="top">
+                    <el-button
+                      data-action="edit"
+                      v-hasPermi="['system:user:edit']"
+                      link
+                      type="primary"
+                      icon="Edit"
+                      @click="handleUpdate(scope.row)"
+                    ></el-button>
+                  </el-tooltip>
+                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="删除" placement="top">
+                    <el-button
+                      data-action="danger"
+                      v-hasPermi="['system:user:remove']"
+                      link
+                      type="danger"
+                      icon="Delete"
+                      @click="handleDelete(scope.row)"
+                    ></el-button>
+                  </el-tooltip>
 
-                <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="重置密码" placement="top">
-                  <el-button
-                    v-hasPermi="['system:user:resetPwd']"
-                    link
-                    type="primary"
-                    icon="Key"
-                    @click="handleResetPwd(scope.row)"
-                  ></el-button>
-                </el-tooltip>
+                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="重置密码" placement="top">
+                    <el-button
+                      data-action="warn"
+                      v-hasPermi="['system:user:resetPwd']"
+                      link
+                      type="warning"
+                      icon="Key"
+                      @click="handleResetPwd(scope.row)"
+                    ></el-button>
+                  </el-tooltip>
 
-                <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="分配角色" placement="top">
-                  <el-button
-                    v-hasPermi="['system:user:edit']"
-                    link
-                    type="primary"
-                    icon="CircleCheck"
-                    @click="handleAuthRole(scope.row)"
-                  ></el-button>
-                </el-tooltip>
+                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="分配角色" placement="top">
+                    <el-button
+                      data-action="warn"
+                      v-hasPermi="['system:user:edit']"
+                      link
+                      type="warning"
+                      icon="CircleCheck"
+                      @click="handleAuthRole(scope.row)"
+                    ></el-button>
+                  </el-tooltip>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -392,8 +408,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel()">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel()">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -439,8 +455,8 @@
       </el-upload>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitFileForm">确 定</el-button>
-          <el-button @click="upload.open = false">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitFileForm">确 定</el-button>
+          <el-button data-action="cancel" @click="upload.open = false">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -474,8 +490,8 @@ import { useDict } from '@/utils/dict';
 import { checkPermi } from '@/utils/permission';
 import { globalHeaders } from '@/utils/request';
 import { download as requestDownload } from '@/utils/request';
-import UserViewDrawer from './view.vue';
 import AuthRoleDialog from './authRoleDialog.vue';
+import UserViewDrawer from './view.vue';
 
 const { sys_normal_disable, sys_user_gender } = toRefs<any>(useDict('sys_normal_disable', 'sys_user_gender'));
 const userList = ref<UserVO[]>();

@@ -8,8 +8,14 @@
           等组件
         </p>
         <div class="hero-actions">
-          <el-button type="primary" @click="goTarget('https://gitee.com/dromara/RuoYi-Vue-Plus')">查看源码</el-button>
-          <el-button plain @click="goTarget('https://plus-doc.dromara.org/#/ruoyi-vue-plus/changlog')">
+          <el-button data-action="view" type="primary" @click="goTarget('https://gitee.com/dromara/RuoYi-Vue-Plus')">
+            查看源码
+          </el-button>
+          <el-button
+            data-action="view"
+            plain
+            @click="goTarget('https://plus-doc.dromara.org/#/ruoyi-vue-plus/changlog')"
+          >
             更新日志
           </el-button>
         </div>

@@ -18,7 +18,7 @@
       v-if="!disabled"
     >
       <!-- 上传按钮 -->
-      <el-button type="primary">选取文件</el-button>
+      <el-button data-action="add" type="primary">选取文件</el-button>
     </el-upload>
     <!-- 上传提示 -->
     <div v-if="showTip && !disabled" class="el-upload__tip">
@@ -40,7 +40,9 @@
           <span class="el-icon-document">{{ getFileName(file.name) }}</span>
         </el-link>
         <div class="ele-upload-list__item-content-action">
-          <el-button type="danger" v-if="!disabled" link @click="handleDelete(index)">删除</el-button>
+          <el-button data-action="danger" type="danger" v-if="!disabled" link @click="handleDelete(index)">
+            删除
+          </el-button>
         </div>
       </li>
     </transition-group>
@@ -48,8 +50,8 @@
 </template>
 
 <script setup lang="ts">
-import { delOss, listByIds } from '@/api/system/oss';
 import type { SysOssExt } from '@/api/system/oss/types';
+import { delOss, listByIds } from '@/api/system/oss';
 import modal from '@/plugins/modal';
 import { propTypes } from '@/utils/propTypes';
 import { globalHeaders } from '@/utils/request';
@@ -94,7 +96,7 @@ const uploadData = computed(() => {
   if (!props.ossExt) return {};
   return {
     ossExt: JSON.stringify(props.ossExt)
-  }
+  };
 });
 
 // 监听 fileType 变化，更新 fileAccept

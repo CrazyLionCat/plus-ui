@@ -10,7 +10,7 @@
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
           <el-form-item>
             <el-badge :value="userSelectCount" :max="10" class="item">
-              <el-button type="primary" @click="openUserSelect">选择申请人</el-button>
+              <el-button data-action="view" type="primary" @click="openUserSelect">选择申请人</el-button>
             </el-badge>
           </el-form-item>
           <el-form-item label="任务名称" prop="nodeName">
@@ -20,8 +20,8 @@
             <el-input v-model="queryParams.flowName" placeholder="请输入流程定义名称" @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -35,6 +35,7 @@
           <div class="toolbar-actions">
             <template v-if="tab === 'waiting'">
               <el-button
+                data-action="edit"
                 class="todo-action-btn todo-action-btn--primary"
                 type="primary"
                 plain
@@ -45,6 +46,7 @@
                 修改办理人
               </el-button>
               <el-button
+                data-action="warn"
                 class="todo-action-btn todo-action-btn--warning"
                 type="warning"
                 plain
@@ -128,18 +130,36 @@
             </template>
           </el-table-column>
           <el-table-column align="center" prop="createTime" label="创建时间" width="160"></el-table-column>
-          <el-table-column label="操作" align="center" :width="tab === 'finish' ? '88' : '188'">
+          <el-table-column label="操作" fixed="right" align="center" width="120" class-name="table-actions">
             <template #default="scope">
-              <el-row :gutter="10" class="mb8">
-                <el-col :span="1.5" v-if="tab === 'waiting' || tab === 'finish'">
-                  <el-button type="primary" size="small" icon="View" @click="handleView(scope.row)">查看</el-button>
-                </el-col>
-                <el-col :span="1.5" v-if="tab === 'waiting'">
-                  <el-button type="primary" size="small" icon="Setting" @click="handleMeddle(scope.row)">
-                    流程干预
-                  </el-button>
-                </el-col>
-              </el-row>
+              <div class="table-action-buttons is-icon">
+                <template v-if="tab === 'waiting' || tab === 'finish'">
+                  <el-tooltip content="查看" placement="top">
+                    <el-button
+                      data-action="view"
+                      type="info"
+                      size="small"
+                      icon="View"
+                      @click="handleView(scope.row)"
+                      link
+                      aria-label="查看"
+                    />
+                  </el-tooltip>
+                </template>
+                <template v-if="tab === 'waiting'">
+                  <el-tooltip content="流程干预" placement="top">
+                    <el-button
+                      data-action="warn"
+                      type="warning"
+                      size="small"
+                      icon="Setting"
+                      @click="handleMeddle(scope.row)"
+                      link
+                      aria-label="流程干预"
+                    />
+                  </el-tooltip>
+                </template>
+              </div>
             </template>
           </el-table-column>
         </el-table>

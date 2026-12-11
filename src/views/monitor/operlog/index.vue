@@ -61,8 +61,8 @@
             ></el-date-picker>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -78,6 +78,7 @@
           </div>
           <div class="toolbar-actions">
             <el-button
+              data-action="danger"
               v-hasPermi="['monitor:operlog:remove']"
               type="danger"
               plain
@@ -88,6 +89,7 @@
               删除
             </el-button>
             <el-button
+              data-action="danger"
               v-hasPermi="['monitor:operlog:remove']"
               type="danger"
               plain
@@ -97,6 +99,7 @@
               清空
             </el-button>
             <el-button
+              data-action="export"
               v-hasPermi="['monitor:operlog:export']"
               type="warning"
               plain
@@ -180,17 +183,20 @@
             <span>{{ scope.row.costTime }}毫秒</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" fixed="right" align="center" class-name="small-padding fixed-width">
+        <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
           <template #default="scope">
-            <el-tooltip content="详细" placement="top">
-              <el-button
-                v-hasPermi="['monitor:operlog:query']"
-                link
-                type="primary"
-                icon="View"
-                @click="handleView(scope.row)"
-              ></el-button>
-            </el-tooltip>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="详细" placement="top">
+                <el-button
+                  data-action="view"
+                  v-hasPermi="['monitor:operlog:query']"
+                  link
+                  type="info"
+                  icon="View"
+                  @click="handleView(scope.row)"
+                ></el-button>
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -209,9 +215,9 @@
 </template>
 
 <script setup name="Operlog" lang="ts">
-import DeviceValue from '@/components/DeviceValue/index.vue';
 import { list, delOperlog, cleanOperlog } from '@/api/monitor/operlog';
 import { OperLogForm, OperLogQuery, OperLogVO } from '@/api/monitor/operlog/types';
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';

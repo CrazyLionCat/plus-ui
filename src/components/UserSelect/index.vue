@@ -1,12 +1,6 @@
 <template>
   <div>
-    <el-dialog
-      v-model="dialog.visible"
-      :title="dialog.title"
-      width="80%"
-      append-to-body
-      class="user-select-dialog"
-    >
+    <el-dialog v-model="dialog.visible" :title="dialog.title" width="80%" append-to-body class="user-select-dialog">
       <div class="p-2 user-select-shell">
         <el-row :gutter="12" class="selector-layout">
           <!-- 部门树 -->
@@ -86,8 +80,8 @@
                         />
                       </el-form-item>
                       <el-form-item>
-                        <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-                        <el-button icon="Refresh" @click="() => resetQuery()">重置</el-button>
+                        <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+                        <el-button data-action="cancel" icon="Refresh" @click="() => resetQuery()">重置</el-button>
                       </el-form-item>
                     </el-form>
                   </el-card>
@@ -159,8 +153,8 @@
       </div>
 
       <template #footer>
-        <el-button @click="close">取消</el-button>
-        <el-button type="primary" @click="confirm">确定</el-button>
+        <el-button data-action="cancel" @click="close">取消</el-button>
+        <el-button data-action="submit" type="primary" @click="confirm">确定</el-button>
       </template>
     </el-dialog>
   </div>

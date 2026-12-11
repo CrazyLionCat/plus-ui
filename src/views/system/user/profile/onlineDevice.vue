@@ -4,7 +4,9 @@
       <el-table-column label="登录平台" align="center" width="150">
         <template #default="scope">
           {{ deviceLabel(scope.row.deviceType) }}
-          <el-tag v-if="isCurrentDevice(scope.row.tokenId)" size="small" type="success" class="current-device">当前设备</el-tag>
+          <el-tag v-if="isCurrentDevice(scope.row.tokenId)" size="small" type="success" class="current-device">
+            当前设备
+          </el-tag>
         </template>
       </el-table-column>
       <el-table-column label="IP地址" align="center" prop="ipaddr" min-width="160" show-overflow-tooltip />
@@ -24,9 +26,21 @@
           <span>{{ parseTime(scope.row.loginTime) }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" width="110" fixed="right">
+      <el-table-column label="操作" fixed="right" align="center" width="128" class-name="table-actions">
         <template #default="scope">
-          <el-button class="device-remove" link type="danger" :loading="removingToken === scope.row.tokenId" :disabled="removingToken !== null" @click="handldDelOnline(scope.row.tokenId)">{{ isCurrentDevice(scope.row.tokenId) ? '退出登录' : '强制下线' }}</el-button>
+          <div class="table-action-buttons is-text">
+            <el-button
+              data-action="danger"
+              class="device-remove"
+              link
+              type="danger"
+              :loading="removingToken === scope.row.tokenId"
+              :disabled="removingToken !== null"
+              @click="handldDelOnline(scope.row.tokenId)"
+            >
+              {{ isCurrentDevice(scope.row.tokenId) ? '退出登录' : '强制下线' }}
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -34,17 +48,17 @@
 </template>
 
 <script setup name="Online" lang="ts">
+import type { OnlineVO } from '@/api/monitor/online/types';
 import { delOnline, getOnline } from '@/api/monitor/online';
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';
+import { useUserStore } from '@/store/modules/user';
+import { getToken } from '@/utils/auth';
 import { useDict } from '@/utils/dict';
 import { propTypes } from '@/utils/propTypes';
-import { parseTime } from '@/utils/ruoyi';
-import DeviceValue from '@/components/DeviceValue/index.vue';
-import { getToken } from '@/utils/auth';
-import { useUserStore } from '@/store/modules/user';
-import type { OnlineVO } from '@/api/monitor/online/types';
 import { extractErrorMessage, isHandledRequestError } from '@/utils/request';
+import { parseTime } from '@/utils/ruoyi';
 
 const { sys_device_type } = toRefs<any>(useDict('sys_device_type'));
 
@@ -57,7 +71,8 @@ const removingToken = ref<string | null>(null);
 const userStore = useUserStore();
 const router = useRouter();
 const isCurrentDevice = (tokenId: string) => tokenId === getToken();
-const deviceLabel = (value: string) => sys_device_type.value?.find((item: DictDataOption) => String(item.value) === String(value))?.label || value || '-';
+const deviceLabel = (value: string) =>
+  sys_device_type.value?.find((item: DictDataOption) => String(item.value) === String(value))?.label || value || '-';
 
 /** 下线当前账号的指定设备，成功后通知父组件刷新列表。 */
 const handldDelOnline = async (tokenId: string) => {
@@ -84,9 +99,11 @@ const handldDelOnline = async (tokenId: string) => {
       }
       if (!current?.data?.rows || current.data.rows.some(item => item.tokenId === tokenId)) {
         if (!isHandledRequestError(error)) {
-          modal.msgError(current?.data?.rows
-            ? await extractErrorMessage(error) || '设备下线失败，请重试'
-            : '暂时无法确认下线结果，请重新进入登录设备查看');
+          modal.msgError(
+            current?.data?.rows
+              ? (await extractErrorMessage(error)) || '设备下线失败，请重试'
+              : '暂时无法确认下线结果，请重新进入登录设备查看'
+          );
         }
         return;
       }
@@ -110,8 +127,15 @@ const handldDelOnline = async (tokenId: string) => {
   overflow: hidden;
   width: 100%;
 }
-.profile-device-table { flex: 1; min-height: 0; }
-.current-device { margin-left: 6px; }
+.profile-device-table {
+  flex: 1;
+  min-height: 0;
+}
+.current-device {
+  margin-left: 6px;
+}
 
-.profile-device-table :deep(th.el-table__cell) { font-weight: 600; }
+.profile-device-table :deep(th.el-table__cell) {
+  font-weight: 600;
+}
 </style>

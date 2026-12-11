@@ -10,7 +10,7 @@
         <el-form ref="queryFormRef" :model="queryParams" :inline="true" class="query-form">
           <el-form-item>
             <el-badge :value="userSelectCount" :max="10" class="item">
-              <el-button type="primary" @click="openUserSelect">选择申请人</el-button>
+              <el-button data-action="view" type="primary" @click="openUserSelect">选择申请人</el-button>
             </el-badge>
           </el-form-item>
           <el-form-item label="任务名称" prop="nodeName">
@@ -23,8 +23,8 @@
             <el-input v-model="queryParams.flowCode" placeholder="请输入流程定义编码" @keyup.enter="handleQuery" />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -83,9 +83,21 @@
           </template>
         </el-table-column>
         <el-table-column align="center" prop="createTime" label="创建时间" width="160"></el-table-column>
-        <el-table-column label="操作" align="center" width="200">
+        <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
           <template #default="scope">
-            <el-button type="primary" size="small" icon="Edit" @click="handleOpen(scope.row)">办理</el-button>
+            <div class="table-action-buttons is-icon">
+              <el-tooltip content="办理" placement="top">
+                <el-button
+                  data-action="edit"
+                  type="primary"
+                  size="small"
+                  icon="Edit"
+                  @click="handleOpen(scope.row)"
+                  link
+                  aria-label="办理"
+                />
+              </el-tooltip>
+            </div>
           </template>
         </el-table-column>
       </el-table>

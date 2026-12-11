@@ -28,8 +28,8 @@
             />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
-            <el-button icon="Refresh" @click="resetQuery">重置</el-button>
+            <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
+            <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
           </el-form-item>
         </el-form>
       </el-card>
@@ -44,13 +44,28 @@
             <p>共 {{ total }} 条记录，支持键值维护、导出和缓存刷新。</p>
           </div>
           <div class="toolbar-actions">
-            <el-button v-hasPermi="['system:config:add']" type="primary" plain icon="Plus" @click="handleAdd">
+            <el-button
+              data-action="add"
+              v-hasPermi="['system:config:add']"
+              type="primary"
+              plain
+              icon="Plus"
+              @click="handleAdd"
+            >
               新增
             </el-button>
-            <el-button v-hasPermi="['system:config:export']" type="warning" plain icon="Download" @click="handleExport">
+            <el-button
+              data-action="export"
+              v-hasPermi="['system:config:export']"
+              type="warning"
+              plain
+              icon="Download"
+              @click="handleExport"
+            >
               导出
             </el-button>
             <el-button
+              data-action="sync"
               v-hasPermi="['system:config:remove']"
               type="danger"
               plain
@@ -90,26 +105,30 @@
                 {{ row.remark || '-' }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="80" align="center">
+            <el-table-column label="操作" fixed="right" align="center" width="120" class-name="table-actions">
               <template #default="{ row }">
-                <el-tooltip content="修改" placement="top">
-                  <el-button
-                    v-hasPermi="['system:config:edit']"
-                    link
-                    type="primary"
-                    icon="Edit"
-                    @click="handleUpdate(row)"
-                  ></el-button>
-                </el-tooltip>
-                <el-tooltip content="删除" placement="top">
-                  <el-button
-                    v-hasPermi="['system:config:remove']"
-                    link
-                    type="danger"
-                    icon="Delete"
-                    @click="handleDelete(row)"
-                  ></el-button>
-                </el-tooltip>
+                <div class="table-action-buttons is-icon">
+                  <el-tooltip content="修改" placement="top">
+                    <el-button
+                      data-action="edit"
+                      v-hasPermi="['system:config:edit']"
+                      link
+                      type="primary"
+                      icon="Edit"
+                      @click="handleUpdate(row)"
+                    ></el-button>
+                  </el-tooltip>
+                  <el-tooltip content="删除" placement="top">
+                    <el-button
+                      data-action="danger"
+                      v-hasPermi="['system:config:remove']"
+                      link
+                      type="danger"
+                      icon="Delete"
+                      @click="handleDelete(row)"
+                    ></el-button>
+                  </el-tooltip>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -147,8 +166,8 @@
       </el-form>
       <template #footer>
         <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
+          <el-button data-action="submit" type="primary" @click="submitForm">确 定</el-button>
+          <el-button data-action="cancel" @click="cancel">取 消</el-button>
         </div>
       </template>
     </el-dialog>
@@ -156,7 +175,15 @@
 </template>
 
 <script setup name="Config" lang="ts">
-import { listConfig, getConfig, delConfig, addConfig, updateConfig, updateConfigByKey, refreshCache } from '@/api/system/config';
+import {
+  listConfig,
+  getConfig,
+  delConfig,
+  addConfig,
+  updateConfig,
+  updateConfigByKey,
+  refreshCache
+} from '@/api/system/config';
 import { ConfigForm, ConfigQuery, ConfigVO } from '@/api/system/config/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useFormDialog } from '@/hooks/dialog/useFormDialog';

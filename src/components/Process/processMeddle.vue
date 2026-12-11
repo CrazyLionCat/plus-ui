@@ -24,6 +24,7 @@
     <template #footer>
       <span class="dialog-footer">
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting'"
           :disabled="buttonDisabled"
           type="primary"
@@ -32,6 +33,7 @@
           转办
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0"
           :disabled="buttonDisabled"
           type="primary"
@@ -40,6 +42,7 @@
           加签
         </el-button>
         <el-button
+          data-action="warn"
           v-if="task.flowStatus === 'waiting' && Number(task.nodeRatio) > 0"
           :disabled="buttonDisabled"
           type="primary"
@@ -48,6 +51,7 @@
           减签
         </el-button>
         <el-button
+          data-action="danger"
           v-if="task.flowStatus === 'waiting'"
           :disabled="buttonDisabled"
           type="danger"
@@ -74,11 +78,21 @@
         <el-table :data="deleteUserList" border>
           <el-table-column prop="nodeName" label="任务名称" />
           <el-table-column prop="nickName" label="办理人" />
-          <el-table-column label="操作" align="center" width="160">
+          <el-table-column label="操作" fixed="right" align="center" width="88" class-name="table-actions">
             <template #default="scope">
-              <el-button type="danger" size="small" icon="Delete" @click="deleteMultiInstanceUser(scope.row)">
-                删除
-              </el-button>
+              <div class="table-action-buttons is-icon">
+                <el-tooltip content="删除" placement="top">
+                  <el-button
+                    data-action="danger"
+                    type="danger"
+                    size="small"
+                    icon="Delete"
+                    @click="deleteMultiInstanceUser(scope.row)"
+                    link
+                    aria-label="删除"
+                  />
+                </el-tooltip>
+              </div>
             </template>
           </el-table-column>
         </el-table>

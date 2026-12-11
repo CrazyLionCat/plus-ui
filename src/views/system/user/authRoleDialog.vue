@@ -16,23 +16,28 @@
         <el-descriptions-item label="用户昵称">{{ user.nickName || '—' }}</el-descriptions-item>
       </el-descriptions>
       <el-result v-if="loadError" icon="error" title="角色加载失败">
-        <template #extra><el-button @click="loadRoles">重试</el-button></template>
+        <template #extra><el-button data-action="sync" @click="loadRoles">重试</el-button></template>
       </el-result>
       <template v-else>
-        <el-table
-          :data="pageRoles"
-          row-key="roleId"
-          border
-          class="data-table"
-          max-height="360"
-          @row-click="clickRow"
-        >
+        <el-table :data="pageRoles" row-key="roleId" border class="data-table" max-height="360" @row-click="clickRow">
           <el-table-column width="48" align="center">
             <template #header>
-              <el-checkbox :model-value="allPageSelected" :indeterminate="somePageSelected && !allPageSelected" :disabled="!selectablePageRoles.length" aria-label="选择当前页角色" @change="selectPage" @click.stop />
+              <el-checkbox
+                :model-value="allPageSelected"
+                :indeterminate="somePageSelected && !allPageSelected"
+                :disabled="!selectablePageRoles.length"
+                aria-label="选择当前页角色"
+                @change="selectPage"
+                @click.stop
+              />
             </template>
             <template #default="{ row }">
-              <el-checkbox v-model="row.flag" :disabled="!checkSelectable(row)" :aria-label="`选择角色${row.roleName}`" @click.stop />
+              <el-checkbox
+                v-model="row.flag"
+                :disabled="!checkSelectable(row)"
+                :aria-label="`选择角色${row.roleName}`"
+                @click.stop
+              />
             </template>
           </el-table-column>
           <el-table-column label="角色名称" prop="roleName" min-width="150" show-overflow-tooltip />
@@ -59,11 +64,21 @@
     </div>
     <template #footer>
       <div class="auth-role-footer">
-      <span v-if="!loading && !loadError" class="selection-count" aria-live="polite">已选 {{ selectedRoleIds.length }} 个角色</span>
-      <div class="footer-actions">
-      <el-button :disabled="saving" @click="closeDialog">取消</el-button>
-      <el-button type="primary" :loading="saving" :disabled="loading || loadError || !selectedRoleIds.length || !hasChanges" @click="submitForm">保存</el-button>
-      </div>
+        <span v-if="!loading && !loadError" class="selection-count" aria-live="polite">
+          已选 {{ selectedRoleIds.length }} 个角色
+        </span>
+        <div class="footer-actions">
+          <el-button data-action="cancel" :disabled="saving" @click="closeDialog">取消</el-button>
+          <el-button
+            data-action="submit"
+            type="primary"
+            :loading="saving"
+            :disabled="loading || loadError || !selectedRoleIds.length || !hasChanges"
+            @click="submitForm"
+          >
+            保存
+          </el-button>
+        </div>
       </div>
     </template>
   </el-dialog>
@@ -99,20 +114,31 @@ const loadError = ref(false);
 const pageNum = ref(1);
 const pageSize = ref(10);
 const originalRoleIds = ref<string[]>([]);
-const pageRoles = computed(() => roles.value.slice((pageNum.value - 1) * pageSize.value, pageNum.value * pageSize.value));
-const selectedRoleIds = computed(() => roles.value.filter(role => role.flag).map(role => String(role.roleId)).toSorted());
+const pageRoles = computed(() =>
+  roles.value.slice((pageNum.value - 1) * pageSize.value, pageNum.value * pageSize.value)
+);
+const selectedRoleIds = computed(() =>
+  roles.value
+    .filter(role => role.flag)
+    .map(role => String(role.roleId))
+    .toSorted()
+);
 const hasChanges = computed(() => selectedRoleIds.value.join(',') !== originalRoleIds.value.join(','));
 let requestVersion = 0;
 
 const checkSelectable = (role: { status?: string }) => role.status === '0' && !loading.value && !saving.value;
 const selectablePageRoles = computed(() => pageRoles.value.filter(checkSelectable));
-const allPageSelected = computed(() => selectablePageRoles.value.length > 0 && selectablePageRoles.value.every(role => role.flag));
+const allPageSelected = computed(
+  () => selectablePageRoles.value.length > 0 && selectablePageRoles.value.every(role => role.flag)
+);
 const somePageSelected = computed(() => selectablePageRoles.value.some(role => role.flag));
 const clickRow = (role: RoleVO) => {
   if (checkSelectable(role)) role.flag = !role.flag;
 };
 const selectPage = (checked: boolean | string | number) => {
-  selectablePageRoles.value.forEach(role => { role.flag = checked === true; });
+  selectablePageRoles.value.forEach(role => {
+    role.flag = checked === true;
+  });
 };
 
 const loadRoles = async () => {
@@ -156,7 +182,7 @@ const submitForm = async () => {
     emit('saved');
   } catch (error) {
     // 保留本次选择供重试，统一拦截器已经提示的错误不再重复显示。
-    if (!isHandledRequestError(error)) modal.msgError(await extractErrorMessage(error) || '角色分配失败，请重试');
+    if (!isHandledRequestError(error)) modal.msgError((await extractErrorMessage(error)) || '角色分配失败，请重试');
   } finally {
     saving.value = false;
   }
@@ -167,15 +193,34 @@ const handleClosed = () => {
   user.value = {};
   emit('closed');
 };
-onBeforeUnmount(() => { requestVersion++; });
+onBeforeUnmount(() => {
+  requestVersion++;
+});
 defineExpose({ openDialog });
 </script>
 
 <style lang="scss" scoped>
-.auth-role-content { min-height: 180px; }
-.auth-role-user { margin-bottom: 16px; }
-.auth-role-content :deep(.pagination-container) { padding-bottom: 0; }
-.auth-role-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.selection-count { color: var(--el-text-color-secondary); font-size: 13px; }
-.footer-actions { margin-left: auto; flex-shrink: 0; }
+.auth-role-content {
+  min-height: 180px;
+}
+.auth-role-user {
+  margin-bottom: 16px;
+}
+.auth-role-content :deep(.pagination-container) {
+  padding-bottom: 0;
+}
+.auth-role-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.selection-count {
+  color: var(--el-text-color-secondary);
+  font-size: 13px;
+}
+.footer-actions {
+  margin-left: auto;
+  flex-shrink: 0;
+}
 </style>

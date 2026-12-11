@@ -22,6 +22,55 @@
   }
 }
 
+// 操作列保持单行。1～5 个图标按钮分别使用 88/120/156/192/228px，文字按钮按内容留足空间。
+.el-table .table-actions > .cell {
+  overflow: visible;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.el-table .table-action-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  min-height: 28px;
+
+  > *,
+  .el-button {
+    flex-shrink: 0;
+  }
+
+  .el-button + .el-button,
+  .el-button.is-link + .el-button.is-link {
+    margin-left: 0 !important;
+  }
+
+  .account-actions,
+  .process-action-group,
+  .timer-action-group {
+    display: contents;
+  }
+
+  &.is-icon .el-button {
+    width: 28px !important;
+    min-width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    border-radius: var(--app-radius-md) !important;
+  }
+
+  &.is-text .el-button {
+    width: auto !important;
+    min-width: 0 !important;
+    height: 28px !important;
+    padding: 0 8px !important;
+    margin-left: 0 !important;
+    border-radius: var(--app-radius-md) !important;
+  }
+}
+
 .el-table__header-wrapper {
   background: transparent;
 }
