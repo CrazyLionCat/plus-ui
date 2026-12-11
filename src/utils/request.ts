@@ -20,9 +20,9 @@ let downloadLoadingInstance: LoadingInstance | undefined;
 // 是否显示重新登录
 export const isRelogin = { show: false };
 
-function createHandledError(message: string) {
+function createHandledError(message: string, handled = true) {
   const error = new Error(message) as Error & { isHandled?: boolean };
-  error.isHandled = true;
+  error.isHandled = handled;
   return error;
 }
 
@@ -236,22 +236,22 @@ service.interceptors.response.use(
 			}
       return Promise.reject('无效的会话，或者会话已过期，请重新登录。');
     } else if (code === HttpStatus.SERVER_ERROR) {
-      ElMessage({ message: msg, type: 'error' });
-      return Promise.reject(createHandledError(msg));
+      if (res.config.showError !== false) ElMessage({ message: msg, type: 'error' });
+      return Promise.reject(createHandledError(msg, res.config.showError !== false));
     } else if (code === HttpStatus.WARN) {
-      ElMessage({ message: msg, type: 'warning' });
-      return Promise.reject(createHandledError(msg));
+      if (res.config.showError !== false) ElMessage({ message: msg, type: 'warning' });
+      return Promise.reject(createHandledError(msg, res.config.showError !== false));
     } else if (code !== HttpStatus.SUCCESS) {
-      ElNotification.error({ title: msg });
-      return Promise.reject(createHandledError(msg));
+      if (res.config.showError !== false) ElNotification.error({ title: msg });
+      return Promise.reject(createHandledError(msg, res.config.showError !== false));
     } else {
       return Promise.resolve(res.data);
     }
   },
   async (error: any) => {
     const message = (await extractErrorMessage(error)) || errorCode['default'];
-    ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
-    error.isHandled = true;
+    if (error.config?.showError !== false) ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
+    error.isHandled = error.config?.showError !== false;
     return Promise.reject(error);
   }
 );

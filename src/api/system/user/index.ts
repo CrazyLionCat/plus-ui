@@ -4,7 +4,7 @@ import type { AxiosPromise } from '@/utils/api-types';
 import request from '@/utils/request';
 import { parseStrEmpty } from '@/utils/ruoyi';
 import type { DeptTreeVO } from './../dept/types';
-import type { UserForm, UserInfoVO, UserProfileForm, UserQuery, UserVO } from './types';
+import type { ProfileSocialVO, UserForm, UserInfoVO, UserProfileForm, UserQuery, UserVO } from './types';
 
 /**
  * 查询用户列表
@@ -125,9 +125,19 @@ export const unlockUser = (userId: number | string) => {
 /**
  * 查询用户个人信息
  */
-export const getUserProfile = (): AxiosPromise<UserInfoVO> => {
+export const getUserProfile = (showError = true): AxiosPromise<UserInfoVO> => {
   return request({
     url: '/system/user/profile',
+    showError,
+    method: 'get'
+  });
+};
+
+/** 查询当前用户已绑定的第三方账号。 */
+export const getUserSocials = (showError = true): AxiosPromise<ProfileSocialVO[]> => {
+  return request({
+    url: '/system/user/profile/social',
+    showError,
     method: 'get'
   });
 };
@@ -136,10 +146,15 @@ export const getUserProfile = (): AxiosPromise<UserInfoVO> => {
  * 修改用户个人信息
  * @param data 用户信息
  */
-export const updateUserProfile = (data: UserProfileForm) => {
+export const updateUserProfile = (data: UserProfileForm, showError = true) => {
   return request({
     url: '/system/user/profile',
+    showError,
     method: 'put',
+    headers: {
+      isEncrypt: true,
+      repeatSubmit: false
+    },
     data: data
   });
 };

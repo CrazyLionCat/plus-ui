@@ -12,6 +12,11 @@ export function list(query: OperLogQuery): AxiosPromise<PageResult<OperLogVO>> {
   });
 }
 
+// 查询当前账号的操作日志
+export function listMyOperLog(query: PageQuery): AxiosPromise<PageResult<OperLogVO>> {
+  return request({ url: '/monitor/operlog', method: 'get', params: query });
+}
+
 // 删除操作日志
 export function delOperlog(operId: string | number | Array<string | number>) {
   return request({

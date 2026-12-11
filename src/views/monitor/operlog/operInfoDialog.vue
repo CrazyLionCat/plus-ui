@@ -2,7 +2,7 @@
   <el-dialog
     v-model="open"
     title="操作日志详细"
-    width="700px"
+    width="min(700px, calc(100vw - 32px))"
     append-to-body
     close-on-click-modal
     @closed="info = null"
@@ -17,7 +17,7 @@
       <el-descriptions-item label="登录信息">
         <template #default>
           {{ info.operName }} / {{ info.deptName }} / {{ info.clientKey || '-' }} /
-          {{ deviceTypeFormat(info.deviceType) || '-' }} / {{ info.browser || '-' }} / {{ info.os || '-' }} /
+          {{ deviceTypeFormat(info.deviceType) || '-' }} / <device-value :value="info.browser" kind="browser" /> / <device-value :value="info.os" kind="system" /> /
           {{ info.operIp }} / {{ info.operLocation }}
         </template>
       </el-descriptions-item>
@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import VueJsonPretty from 'vue-json-pretty';
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import type { OperLogForm } from '@/api/monitor/operlog/types';
 import 'vue-json-pretty/lib/styles.css';
 import { useDict } from '@/utils/dict';

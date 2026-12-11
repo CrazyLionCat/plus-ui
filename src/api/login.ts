@@ -95,6 +95,8 @@ export function callback(data: LoginData): AxiosPromise<any> {
   };
   return request({
     url: '/auth/social/callback',
+    // 绑定失败由回调页带回个人中心展示，避免统一拦截器重复弹窗。
+    showError: false,
     method: 'post',
     data: LoginData
   });

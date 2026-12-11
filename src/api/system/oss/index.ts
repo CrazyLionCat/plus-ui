@@ -21,11 +21,16 @@ export function listByIds(ossId: string | number): AxiosPromise<OssVO[]> {
 }
 
 // 上传OSS对象存储
-export function uploadOss(data: FormData): AxiosPromise<OssUploadVO> {
+export function uploadOss(data: FormData, onUploadProgress?: (progress: number) => void): AxiosPromise<OssUploadVO> {
   return request({
     url: '/resource/oss/upload',
     method: 'post',
-    data
+    data,
+    onUploadProgress: onUploadProgress ? (event) => {
+      if (event.total) {
+        onUploadProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    } : undefined
   });
 }
 

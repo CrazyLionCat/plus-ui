@@ -6,6 +6,8 @@
 import { login, callback } from '@/api/login';
 import { LoginData } from '@/api/types';
 import { setToken, getToken } from '@/utils/auth';
+import cache from '@/plugins/cache';
+import { extractErrorMessage, isHandledRequestError } from '@/utils/request';
 
 const route = useRoute();
 const loading = ref(true);
@@ -17,24 +19,33 @@ const loading = ref(true);
 const code = route.query.code as string;
 const state = route.query.state as string;
 const source = route.query.source as string;
+const isBinding = Boolean(getToken());
+const returnUrl = import.meta.env.VITE_APP_CONTEXT_PATH + (isBinding ? 'user/profile?section=applications' : 'index');
 
 const processResponse = async (res: any) => {
   if (res.code !== 200) {
     throw new Error(res.msg);
   }
-  if (res.data !== null) {
+  if (!isBinding && res.data?.access_token) {
     setToken(res.data.access_token);
   }
   ElMessage.success(res.msg);
   setTimeout(() => {
-    location.href = import.meta.env.VITE_APP_CONTEXT_PATH + 'index';
+    location.href = returnUrl;
   }, 2000);
 };
 
-const handleError = (error: any) => {
-  ElMessage.error(error.message);
+const handleError = async (error: unknown) => {
+  const message = (typeof error === 'string' ? error : await extractErrorMessage(error)) || '授权失败，请重试';
+  if (isBinding) {
+    // 回到授权列表后展示原因，避免跳转前的短暂提示来不及阅读。
+    cache.session.set('profileSocialError', message);
+    location.replace(returnUrl);
+    return;
+  }
+  if (!isHandledRequestError(error)) ElMessage.error(message);
   setTimeout(() => {
-    location.href = import.meta.env.VITE_APP_CONTEXT_PATH + 'index';
+    location.href = returnUrl;
   }, 2000);
 };
 
@@ -44,7 +55,7 @@ const callbackByCode = async (data: LoginData) => {
     await processResponse(res);
     loading.value = false;
   } catch (error) {
-    handleError(error);
+    await handleError(error);
   }
 };
 
@@ -54,7 +65,7 @@ const loginByCode = async (data: LoginData) => {
     await processResponse(res);
     loading.value = false;
   } catch (error) {
-    handleError(error);
+    await handleError(error);
   }
 };
 
@@ -67,7 +78,7 @@ const init = async () => {
     grantType: 'social'
   };
 
-  if (!getToken()) {
+  if (!isBinding) {
     await loginByCode(data);
   } else {
     await callbackByCode(data);

@@ -21,17 +21,19 @@ export function forceLogout(tokenId: string) {
 }
 
 // 获取当前用户登录在线设备
-export function getOnline() {
+export function getOnline(showError = true) {
   return request({
     url: '/monitor/online',
+    showError,
     method: 'get'
   });
 }
 
 // 删除当前在线设备
-export function delOnline(tokenId: string) {
+export function delOnline(tokenId: string, showError = true) {
   return request({
     url: '/monitor/online/myself/' + tokenId,
+    showError,
     method: 'delete'
   });
 }

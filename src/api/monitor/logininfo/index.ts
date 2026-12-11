@@ -12,6 +12,11 @@ export function list(query: LoginInfoQuery): AxiosPromise<PageResult<LoginInfoVO
   });
 }
 
+// 查询当前账号的登录日志
+export function listMyLoginInfo(query: PageQuery): AxiosPromise<PageResult<LoginInfoVO>> {
+  return request({ url: '/monitor/loginInfo', method: 'get', params: query });
+}
+
 // 删除登录日志
 export function delLoginInfo(infoId: string | number | Array<string | number>) {
   return request({

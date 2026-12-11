@@ -77,11 +77,31 @@ export interface UserForm {
  * 个人资料表单类型
  */
 export interface UserProfileForm {
+  /** 当前登录密码，用于身份核验 */
+  password: string;
   nickName?: string;
   phoneNumber?: string;
   email?: string;
   gender?: string;
   avatar?: string | number;
+}
+
+/** 个人中心的第三方账号绑定信息。 */
+export interface ProfileSocialVO {
+  /** 绑定记录 ID，用于解绑 */
+  id: string | number;
+  /** 第三方平台标识 */
+  source: string;
+  /** 第三方头像地址 */
+  avatar?: string | null;
+  /** 第三方昵称 */
+  nickName?: string | null;
+  /** 第三方账号名 */
+  userName?: string | null;
+  /** 第三方邮箱 */
+  email?: string | null;
+  /** 绑定时间 */
+  createTime: string;
 }
 
 export interface UserInfoVO {
