@@ -68,7 +68,7 @@ export default {
     dashboard: 'Dashboard',
     document: 'Document',
     message: 'Message',
-    layoutSize: 'Layout Size',
+    layoutSize: 'Display Density',
     layoutSetting: 'Layout Setting',
     personalCenter: 'Personal Center',
     logout: 'Logout'

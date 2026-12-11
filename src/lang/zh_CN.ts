@@ -68,7 +68,7 @@ export default {
     dashboard: '首页',
     document: '项目文档',
     message: '消息',
-    layoutSize: '布局大小',
+    layoutSize: '显示密度',
     layoutSetting: '布局设置',
     personalCenter: '个人中心',
     logout: '退出登录'

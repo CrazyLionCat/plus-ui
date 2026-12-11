@@ -24,35 +24,9 @@
       </div>
     </div>
     <div class="right-menu flex align-center">
-      <template v-if="appStore.device !== 'mobile'">
-        <search-menu ref="searchMenuRef" />
-        <el-tooltip content="搜索" effect="dark" placement="bottom">
-          <div class="right-menu-item hover-effect" @click="openSearchMenu">
-            <svg-icon class-name="search-icon" icon-class="search" />
-          </div>
-        </el-tooltip>
-
-        <el-tooltip content="Github" effect="dark" placement="bottom">
-          <ruo-yi-git id="ruoyi-git" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.document')" effect="dark" placement="bottom">
-          <ruo-yi-doc id="ruoyi-doc" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.full')" effect="dark" placement="bottom">
-          <screenfull id="screenfull" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.language')" effect="dark" placement="bottom">
-          <lang-select id="lang-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-
-        <el-tooltip :content="$t('navbar.layoutSize')" effect="dark" placement="bottom">
-          <size-select id="size-select" class="right-menu-item hover-effect" />
-        </el-tooltip>
-      </template>
-      <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
+      <search-menu ref="searchMenuRef" />
+      <navbar-tools :show-settings="settingsStore.showSettings" @search="openSearchMenu" @settings="setLayout" />
+      <el-tooltip :content="messageLabel" effect="dark" placement="bottom">
         <div>
           <el-popover
             v-model:visible="messagePopoverVisible"
@@ -63,8 +37,21 @@
             :persistent="false"
           >
             <template #reference>
-              <el-badge :value="noticeStore.unreadCount.value > 0 ? noticeStore.unreadCount.value : ''" :max="99">
-                <div class="right-menu-item hover-effect message-trigger"><svg-icon icon-class="message" /></div>
+              <el-badge
+                class="message-badge"
+                :value="noticeStore.unreadCount.value"
+                :hidden="noticeStore.unreadCount.value === 0"
+                :max="99"
+              >
+                <button
+                  type="button"
+                  class="right-menu-item hover-effect message-trigger"
+                  :class="{ 'has-unread': noticeStore.unreadCount.value > 0 }"
+                  :aria-label="messageLabel"
+                  :aria-expanded="messagePopoverVisible"
+                >
+                  <svg-icon icon-class="message" />
+                </button>
               </el-badge>
             </template>
             <notice
@@ -126,6 +113,7 @@ import { useAppStore } from '@/store/modules/app';
 import { useNoticeStore } from '@/store/modules/notice';
 import { useSettingsStore } from '@/store/modules/settings';
 import { useUserStore } from '@/store/modules/user';
+import NavbarTools from './NavbarTools.vue';
 import notice from './notice/index.vue';
 import TopBar from './TopBar/index.vue';
 import SearchMenu from './TopBar/search.vue';
@@ -137,6 +125,10 @@ const noticeStore = storeToRefs(useNoticeStore());
 const messageActiveTab = ref('system');
 const messagePopoverVisible = ref(false);
 const messageDialogVisible = ref(false);
+const messageLabel = computed(() => {
+  const count = noticeStore.unreadCount.value;
+  return count > 0 ? `${count} 条未读消息` : '消息盒子，暂无未读消息';
+});
 
 const openExpandedMessages = () => {
   messagePopoverVisible.value = false;
@@ -238,14 +230,16 @@ const handleCommand = (command: string) => {
   height: 30px;
 }
 
-:deep(.el-badge__content.is-fixed) {
-  top: 2px;
+:deep(.message-badge > .el-badge__content.is-fixed) {
+  top: -2px;
   right: auto;
-  left: 22px;
-  height: 16px;
-  line-height: 12px;
-  padding: 0 4px;
-  font-size: 10px;
+  left: 26px;
+  min-width: 20px;
+  height: 20px;
+  line-height: 16px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 600;
   border: 2px solid var(--app-navbar-bg);
   box-sizing: border-box;
   transform: none;
@@ -409,6 +403,26 @@ const handleCommand = (command: string) => {
 
     .message-trigger {
       display: inline-flex;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      cursor: pointer;
+
+      :deep(.svg-icon) {
+        width: 22px;
+        height: 22px;
+      }
+
+      &.has-unread,
+      &[aria-expanded='true'],
+      &:focus-visible {
+        color: var(--app-accent-strong);
+        background: var(--app-accent-soft);
+      }
+    }
+
+    :deep(.message-badge) {
+      margin-right: 8px;
     }
 
     .avatar-container {

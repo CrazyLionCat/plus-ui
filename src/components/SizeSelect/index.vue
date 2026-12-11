@@ -27,9 +27,9 @@ const appStore = useAppStore();
 const size = computed(() => appStore.size);
 
 const sizeOptions = ref([
-  { label: '较大', value: 'large' },
-  { label: '默认', value: 'default' },
-  { label: '稍小', value: 'small' }
+  { label: '宽松', value: 'large' },
+  { label: '标准', value: 'default' },
+  { label: '紧凑', value: 'small' }
 ]);
 
 const handleSetSize = (size: 'large' | 'default' | 'small') => {
