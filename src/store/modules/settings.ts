@@ -17,7 +17,8 @@ export const useSettingsStore = defineStore('setting', () => {
     theme: defaultSettings.theme,
     navType: defaultSettings.navType,
     radiusBase: defaultSettings.radiusBase,
-    fullHeightTable: defaultSettings.fullHeightTable
+    fullHeightTable: defaultSettings.fullHeightTable,
+    messageMotion: defaultSettings.messageMotion
   });
   const title = ref<string>(defaultSettings.title);
   const theme = ref<string>(storageSetting.value.theme);
@@ -34,6 +35,13 @@ export const useSettingsStore = defineStore('setting', () => {
   const navType = ref<NavTypeEnum>(storageSetting.value.navType || NavTypeEnum.LEFT);
   const radiusBase = ref<number>(storageSetting.value.radiusBase ?? defaultSettings.radiusBase);
   const fullHeightTable = ref<boolean>(storageSetting.value.fullHeightTable ?? defaultSettings.fullHeightTable);
+  const messageMotion = ref<LayoutSetting['messageMotion']>(
+    storageSetting.value.messageMotion === 'default' ||
+      storageSetting.value.messageMotion === 'off' ||
+      storageSetting.value.messageMotion === 'strong'
+      ? storageSetting.value.messageMotion
+      : defaultSettings.messageMotion
+  );
 
   const setTitle = (value: string) => {
     title.value = value;
@@ -55,6 +63,7 @@ export const useSettingsStore = defineStore('setting', () => {
     navType,
     radiusBase,
     fullHeightTable,
+    messageMotion,
     setTitle
   };
 });

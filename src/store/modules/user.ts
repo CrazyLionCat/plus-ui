@@ -143,6 +143,7 @@ export const useUserStore = defineStore('user', () => {
 
   return {
     userId,
+    name,
     token,
     nickname,
     avatar,

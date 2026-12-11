@@ -98,7 +98,7 @@
     <div class="drawer-item">
       <span>深色模式</span>
       <span class="comp-style">
-        <el-switch v-model="isDark" class="drawer-switch" @change="toggleDark" />
+        <el-switch v-model="isDark" class="drawer-switch" />
       </span>
     </div>
     <div class="drawer-item">
@@ -106,6 +106,50 @@
       <span class="comp-style">
         <el-slider v-model="radiusBase" :min="0" :max="32" :step="2" style="width: 120px" @change="radiusBaseChange" />
       </span>
+    </div>
+    <div class="drawer-item message-motion-setting">
+      <span>消息提醒</span>
+      <el-radio-group v-model="settingsStore.messageMotion" size="small" aria-label="消息提醒">
+        <el-tooltip
+          placement="top"
+          :show-after="300"
+          :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 12 } }] }"
+          :popper-style="{ maxWidth: 'min(260px, calc(100vw - 24px))' }"
+        >
+          <template #content>
+            有未读消息时，每 8 秒轻跳一下；新消息合并后轻跳两下。
+            <br />
+            悬停、聚焦、打开消息盒子或页面在后台时暂停。
+            <br />
+            系统开启“减少动态效果”时不播放动画。
+          </template>
+          <el-radio-button value="default">默认</el-radio-button>
+        </el-tooltip>
+        <el-tooltip
+          content="不播放消息图标动画，未读数量和红色角标正常显示。"
+          placement="top"
+          :show-after="300"
+          :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 12 } }] }"
+          :popper-style="{ maxWidth: 'min(260px, calc(100vw - 24px))' }"
+        >
+          <el-radio-button value="off">关闭</el-radio-button>
+        </el-tooltip>
+        <el-tooltip
+          placement="top"
+          :show-after="300"
+          :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 12 } }] }"
+          :popper-style="{ maxWidth: 'min(260px, calc(100vw - 24px))' }"
+        >
+          <template #content>
+            有未读消息时，每 5 秒轻跳两下。
+            <br />
+            悬停、聚焦、打开消息盒子或页面在后台时暂停。
+            <br />
+            系统开启“减少动态效果”时不播放动画。
+          </template>
+          <el-radio-button value="strong">强提醒</el-radio-button>
+        </el-tooltip>
+      </el-radio-group>
     </div>
 
     <el-divider />
@@ -161,10 +205,14 @@
       </span>
     </div>
 
-    <el-divider />
-
-    <el-button data-action="submit" type="primary" plain icon="DocumentAdd" @click="saveSetting">保存配置</el-button>
-    <el-button data-action="cancel" plain icon="Refresh" @click="resetSetting">重置配置</el-button>
+    <template #footer>
+      <div class="settings-actions">
+        <el-button data-action="submit" type="primary" plain icon="DocumentAdd" @click="saveSetting">
+          保存配置
+        </el-button>
+        <el-button data-action="cancel" plain icon="Refresh" @click="resetSetting">重置配置</el-button>
+      </div>
+    </template>
   </el-drawer>
 </template>
 
@@ -185,7 +233,9 @@ const permissionStore = usePermissionStore();
 
 const showSettings = ref(false);
 const theme = ref(settingsStore.theme);
-const sideTheme = ref(settingsStore.sideTheme);
+const preferredSideTheme = ref<SideThemeEnum>(
+  settingsStore.sideTheme === SideThemeEnum.LIGHT ? SideThemeEnum.LIGHT : SideThemeEnum.DARK
+);
 const storeSettings = computed(() => settingsStore);
 const predefineColors = ref(['#409EFF', '#ff4500', '#ff8c00', '#ffd700', '#90ee90', '#00ced1', '#1e90ff', '#c71585']);
 const navType = ref(settingsStore.navType);
@@ -196,15 +246,19 @@ const isDark = useDark({
   valueDark: 'dark',
   valueLight: 'light'
 });
+const sideTheme = computed(() => (isDark.value ? SideThemeEnum.DARK : preferredSideTheme.value));
 // 匹配菜单颜色
-watch(isDark, () => {
-  if (isDark.value) {
-    settingsStore.sideTheme = SideThemeEnum.DARK;
-  } else {
-    settingsStore.sideTheme = sideTheme.value;
-  }
-});
-const toggleDark = () => useToggle(isDark);
+watch(
+  isDark,
+  () => {
+    if (isDark.value) {
+      settingsStore.sideTheme = SideThemeEnum.DARK;
+    } else {
+      settingsStore.sideTheme = preferredSideTheme.value;
+    }
+  },
+  { immediate: true }
+);
 
 /** 菜单导航设置 */
 watch(
@@ -243,13 +297,9 @@ const radiusBaseChange = (val: number) => {
   document.documentElement.style.setProperty('--app-radius-base', `${val}px`);
 };
 const handleTheme = (val: string) => {
-  sideTheme.value = val;
-  if (isDark.value && val === SideThemeEnum.LIGHT) {
-    // 暗黑模式颜色不变
-    settingsStore.sideTheme = SideThemeEnum.DARK;
-    return;
-  }
-  settingsStore.sideTheme = val;
+  preferredSideTheme.value = val === SideThemeEnum.LIGHT ? SideThemeEnum.LIGHT : SideThemeEnum.DARK;
+  // 深色模式开启时侧栏固定使用深色，但保留用户的侧栏偏好供关闭后恢复。
+  settingsStore.sideTheme = sideTheme.value;
 };
 const saveSetting = () => {
   modal.loading('正在保存到本地，请稍候...');
@@ -263,11 +313,12 @@ const saveSetting = () => {
   settings.value.fixedHeader = storeSettings.value.fixedHeader;
   settings.value.sidebarLogo = storeSettings.value.sidebarLogo;
   settings.value.dynamicTitle = storeSettings.value.dynamicTitle;
-  settings.value.sideTheme = storeSettings.value.sideTheme;
+  settings.value.sideTheme = preferredSideTheme.value;
   settings.value.theme = storeSettings.value.theme;
   settings.value.navType = storeSettings.value.navType;
   settings.value.radiusBase = storeSettings.value.radiusBase;
   settings.value.fullHeightTable = storeSettings.value.fullHeightTable;
+  settings.value.messageMotion = storeSettings.value.messageMotion;
   setTimeout(() => {
     modal.closeLoading();
   }, 1000);
@@ -298,6 +349,30 @@ defineExpose({
     flex-direction: column;
     gap: 4px;
     padding: 18px 18px 20px;
+    min-height: 0;
+    overflow-y: auto;
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  :deep(.el-drawer__footer) {
+    flex-shrink: 0;
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--app-surface-border);
+    background: var(--app-surface-bg);
+  }
+}
+
+.settings-actions {
+  display: flex;
+  gap: 10px;
+
+  .el-button {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
   }
 }
 
@@ -368,6 +443,41 @@ defineExpose({
   .comp-style {
     float: right;
     margin: -3px 8px 0px 0px;
+  }
+}
+
+.message-motion-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  > span {
+    flex-shrink: 0;
+  }
+
+  .el-radio-group {
+    display: flex;
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 4px;
+  }
+
+  :deep(.el-radio-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+  }
+
+  :deep(.el-radio-button__inner) {
+    width: 100%;
+    padding: 8px 6px;
+    border-left: 1px solid var(--el-border-color);
+  }
+
+  :deep(.el-radio-button.is-active .el-radio-button__inner) {
+    border-color: var(--el-color-primary);
   }
 }
 

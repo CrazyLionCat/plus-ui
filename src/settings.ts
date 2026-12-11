@@ -86,6 +86,9 @@ const setting: DefaultSettings = {
   /**
    * 表格全高内部滚动
    */
-  fullHeightTable: true
+  fullHeightTable: true,
+
+  /** 消息图标动效默认遵循系统的减少动态效果设置 */
+  messageMotion: 'default'
 };
 export default setting;

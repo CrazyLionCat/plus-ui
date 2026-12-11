@@ -2,12 +2,14 @@
   <el-popover
     v-model:visible="visible"
     placement="bottom-end"
+    :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 16 } }] }"
     trigger="click"
     :width="288"
     popper-class="navbar-tools-popover"
+    :hide-after="0"
   >
     <template #reference>
-      <button class="navbar-tools-trigger" type="button" aria-label="工具" :aria-expanded="visible" title="工具">
+      <button ref="triggerRef" class="navbar-tools-trigger" type="button" aria-label="工具" :aria-expanded="visible">
         <el-icon><Grid /></el-icon>
       </button>
     </template>
@@ -28,7 +30,7 @@
           <el-icon><QuestionFilled /></el-icon>
           <span>帮助文档</span>
         </button>
-        <button type="button" @click="toggleFullscreen">
+        <button type="button" :disabled="!isSupported" @click="toggleFullscreen">
           <el-icon><FullScreen /></el-icon>
           <span>{{ isFullscreen ? '退出全屏' : '全屏' }}</span>
         </button>
@@ -66,9 +68,19 @@
       </div>
     </div>
   </el-popover>
+  <el-tooltip
+    content="工具"
+    placement="bottom"
+    :show-after="300"
+    :hide-after="0"
+    :disabled="visible"
+    virtual-triggering
+    :virtual-ref="triggerRef"
+  />
 </template>
 
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core';
 import { useI18n } from 'vue-i18n';
 import { useAppStore } from '@/store/modules/app';
 
@@ -76,9 +88,18 @@ defineProps<{ showSettings: boolean }>();
 const emit = defineEmits<{ search: []; settings: [] }>();
 const appStore = useAppStore();
 const { locale } = useI18n();
-const visible = ref(false);
+const visible = defineModel<boolean>('visible', { default: false });
+const triggerRef = ref<HTMLElement>();
 const isDark = useDark({ storageKey: 'useDarkKey', valueDark: 'dark', valueLight: 'light' });
-const { isFullscreen, toggle } = useFullscreen();
+const { isFullscreen, isSupported, toggle } = useFullscreen();
+
+useEventListener(document, 'keydown', event => {
+  if (event.key === 'Escape' && !event.defaultPrevented && visible.value) {
+    visible.value = false;
+    triggerRef.value?.focus();
+    event.preventDefault();
+  }
+});
 
 const openSearch = () => {
   visible.value = false;
@@ -92,9 +113,13 @@ const openLink = (url: string) => {
   visible.value = false;
   window.open(url, '_blank', 'noopener,noreferrer');
 };
-const toggleFullscreen = () => {
+const toggleFullscreen = async () => {
   visible.value = false;
-  void toggle();
+  try {
+    await toggle();
+  } catch {
+    ElMessage.warning('浏览器未能切换全屏，请重试');
+  }
 };
 const changeLanguage = (value: string | number | boolean | undefined) => {
   const language = String(value);
@@ -109,15 +134,15 @@ const changeLanguage = (value: string | number | boolean | undefined) => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: var(--navbar-control-size, 40px);
+  height: var(--navbar-control-size, 40px);
   padding: 0;
   border: 0;
   border-radius: 12px;
   color: var(--app-text-muted);
   background: transparent;
   cursor: pointer;
-  font-size: 18px;
+  font-size: var(--navbar-tools-icon-size, 20px);
   transition:
     background-color 0.2s,
     color 0.2s;
@@ -143,6 +168,11 @@ const changeLanguage = (value: string | number | boolean | undefined) => {
     background: transparent;
     font: inherit;
     cursor: pointer;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
 
     &:hover,
     &:focus-visible {

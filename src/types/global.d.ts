@@ -136,6 +136,9 @@ declare global {
      * 表格全高内部滚动
      */
     fullHeightTable: boolean;
+
+    /** 消息图标动效：默认、关闭或强提醒；均遵循系统减少动态效果设置 */
+    messageMotion: 'default' | 'off' | 'strong';
   }
 
   interface DefaultSettings extends LayoutSetting {

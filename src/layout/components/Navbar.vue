@@ -25,16 +25,30 @@
     </div>
     <div class="right-menu flex align-center">
       <search-menu ref="searchMenuRef" />
-      <navbar-tools :show-settings="settingsStore.showSettings" @search="openSearchMenu" @settings="setLayout" />
-      <el-tooltip :content="messageLabel" effect="dark" placement="bottom">
+      <navbar-tools
+        v-model:visible="toolsVisible"
+        :show-settings="settingsStore.showSettings"
+        @search="openSearchMenu"
+        @settings="setLayout"
+      />
+      <el-tooltip
+        :content="messageLabel"
+        effect="dark"
+        placement="bottom"
+        :show-after="300"
+        :hide-after="0"
+        :disabled="messagePopoverVisible || messageDialogVisible"
+      >
         <div>
           <el-popover
             v-model:visible="messagePopoverVisible"
-            placement="bottom"
+            placement="bottom-end"
+            :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 16 } }] }"
             trigger="click"
             transition="el-zoom-in-top"
             :width="300"
             :persistent="false"
+            :hide-after="0"
           >
             <template #reference>
               <el-badge
@@ -44,13 +58,21 @@
                 :max="99"
               >
                 <button
+                  ref="messageTriggerRef"
                   type="button"
                   class="right-menu-item hover-effect message-trigger"
                   :class="{ 'has-unread': noticeStore.unreadCount.value > 0 }"
                   :aria-label="messageLabel"
                   :aria-expanded="messagePopoverVisible"
+                  @mouseenter="messageHovered = true"
+                  @mouseleave="messageHovered = false"
+                  @focus="messageFocused = true"
+                  @blur="messageFocused = false"
                 >
-                  <svg-icon icon-class="message" />
+                  <svg-icon
+                    icon-class="message"
+                    :class="{ 'is-reminding': messageReminding, 'is-new-message': newMessageReminder }"
+                  />
                 </button>
               </el-badge>
             </template>
@@ -77,34 +99,69 @@
         <notice v-model:active-tab="messageActiveTab" expanded @navigate="messageDialogVisible = false" />
       </el-dialog>
       <div class="avatar-container">
-        <el-dropdown class="avatar-dropdown" trigger="click" @command="handleCommand">
-          <div class="avatar-wrapper">
+        <el-dropdown
+          ref="accountDropdownRef"
+          class="avatar-dropdown"
+          :trigger="canHover ? 'hover' : 'click'"
+          :trigger-keys="[]"
+          :show-timeout="600"
+          :hide-timeout="800"
+          placement="bottom-end"
+          :popper-options="{ modifiers: [{ name: 'preventOverflow', options: { padding: 16 } }] }"
+          popper-class="account-menu-popper"
+          @visible-change="accountMenuVisible = $event"
+          @command="handleCommand"
+        >
+          <button
+            ref="avatarTriggerRef"
+            type="button"
+            class="avatar-wrapper"
+            :class="{ 'is-open': accountMenuVisible }"
+            :aria-label="`${displayName}，账号菜单`"
+            :aria-expanded="accountMenuVisible"
+            aria-haspopup="menu"
+            @click="openAccountMenu"
+            @keydown="handleAccountMenuKeydown"
+          >
             <img :src="userStore.avatar" class="user-avatar" alt="" />
-            <span class="avatar-name">{{ displayName }}</span>
-            <el-icon class="avatar-arrow"><caret-bottom /></el-icon>
-          </div>
+          </button>
           <template #dropdown>
             <el-dropdown-menu>
-              <router-link to="/user/profile">
-                <el-dropdown-item>{{ $t('navbar.personalCenter') }}</el-dropdown-item>
-              </router-link>
-              <el-dropdown-item v-if="settingsStore.showSettings" command="setLayout">
-                <span>{{ $t('navbar.layoutSetting') }}</span>
+              <li class="account-menu-identity" role="presentation">
+                <img :src="userStore.avatar" class="account-menu-avatar" alt="" />
+                <div class="account-menu-info">
+                  <span class="account-menu-name" :title="displayName">{{ displayName }}</span>
+                  <span class="account-menu-login" :title="userStore.name">{{ userStore.name }}</span>
+                </div>
+              </li>
+              <el-dropdown-item command="profile" :icon="User">
+                <span class="account-menu-label">{{ $t('navbar.personalCenter') }}</span>
+                <el-icon class="account-menu-arrow"><ArrowRight /></el-icon>
               </el-dropdown-item>
-              <el-dropdown-item divided command="logout">
+              <el-dropdown-item command="logout" :icon="SwitchButton" class="account-menu-logout">
                 <span>{{ $t('navbar.logout') }}</span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
+        <el-tooltip
+          :content="displayName"
+          placement="bottom"
+          :show-after="300"
+          :hide-after="0"
+          :disabled="canHover || accountMenuVisible"
+          virtual-triggering
+          :virtual-ref="avatarTriggerRef"
+        />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ElMessageBoxOptions } from 'element-plus';
-import { CaretBottom } from '@element-plus/icons-vue';
+import type { ElMessageBoxOptions, DropdownInstance } from 'element-plus';
+import { User, SwitchButton, ArrowRight } from '@element-plus/icons-vue';
+import { onClickOutside, useDocumentVisibility, useEventListener, useMediaQuery, useTimeoutFn } from '@vueuse/core';
 import appLogo from '@/assets/logo/logo.png';
 import { NavTypeEnum } from '@/enums/NavTypeEnum';
 import tab from '@/plugins/tab';
@@ -125,6 +182,144 @@ const noticeStore = storeToRefs(useNoticeStore());
 const messageActiveTab = ref('system');
 const messagePopoverVisible = ref(false);
 const messageDialogVisible = ref(false);
+const accountMenuVisible = ref(false);
+const toolsVisible = ref(false);
+const accountDropdownRef = ref<DropdownInstance>();
+const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
+const avatarTriggerRef = ref<HTMLElement>();
+const messageTriggerRef = ref<HTMLElement>();
+
+// hover 模式不会自动处理外部点击；关闭入口和卡片之外的点击也应取消待展开计时。
+onClickOutside(
+  avatarTriggerRef,
+  () => {
+    accountDropdownRef.value?.popperRef?.onClose(undefined, 0);
+  },
+  { ignore: ['.account-menu-popper'] }
+);
+
+useEventListener(document, 'keydown', event => {
+  if (event.key !== 'Escape' || event.defaultPrevented || messageDialogVisible.value) return;
+  if (messagePopoverVisible.value) {
+    messagePopoverVisible.value = false;
+    messageTriggerRef.value?.focus();
+    event.preventDefault();
+  } else if (accountMenuVisible.value) {
+    accountDropdownRef.value?.popperRef?.onClose(undefined, 0);
+    avatarTriggerRef.value?.focus();
+    event.preventDefault();
+  }
+});
+const messageHovered = ref(false);
+const messageFocused = ref(false);
+const messageReminding = ref(false);
+const newMessageReminder = ref(false);
+const reminderDuration = ref(400);
+const documentVisibility = useDocumentVisibility();
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+const canRemindMessage = computed(
+  () =>
+    noticeStore.unreadCount.value > 0 &&
+    documentVisibility.value === 'visible' &&
+    settingsStore.messageMotion !== 'off' &&
+    !reducedMotion.value &&
+    !messageHovered.value &&
+    !messageFocused.value &&
+    !messagePopoverVisible.value &&
+    !messageDialogVisible.value
+);
+let lastMessageReminder = 0;
+const reminderInterval = computed(() => (settingsStore.messageMotion === 'strong' ? 5_000 : 8_000));
+const reminderEnd = useTimeoutFn(
+  () => {
+    messageReminding.value = false;
+  },
+  reminderDuration,
+  { immediate: false }
+);
+const reminderTimer = useTimeoutFn(() => remindMessage(false), reminderInterval, { immediate: false });
+const newMessageTimer = useTimeoutFn(() => remindMessage(true), 250, { immediate: false });
+
+function remindMessage(isNewMessage: boolean) {
+  if (!canRemindMessage.value || messageReminding.value) return;
+  newMessageReminder.value = isNewMessage || settingsStore.messageMotion === 'strong';
+  reminderDuration.value = newMessageReminder.value ? 600 : 400;
+  messageReminding.value = true;
+  lastMessageReminder = Date.now();
+  reminderEnd.start();
+  reminderTimer.start();
+}
+
+watch(
+  [canRemindMessage, reminderInterval],
+  ([allowed]) => {
+    reminderTimer.stop();
+    newMessageTimer.stop();
+    reminderEnd.stop();
+    messageReminding.value = false;
+    if (allowed) {
+      reminderTimer.start();
+    }
+  },
+  { immediate: true, flush: 'sync' }
+);
+
+// 合并一批新消息，并限制提醒频率；持续推送不会反复重启动画。
+watch(
+  () => noticeStore.unreadCount.value,
+  (count, previous) => {
+    if (
+      count > previous &&
+      canRemindMessage.value &&
+      !newMessageTimer.isPending.value &&
+      Date.now() - lastMessageReminder >= reminderInterval.value
+    ) {
+      newMessageTimer.start();
+    }
+  }
+);
+
+const openAccountMenu = (event: MouseEvent) => {
+  // hover 与 click 混用会绕过 Dropdown 的悬停延迟，点击单独指定零延迟。
+  if (canHover.value) accountDropdownRef.value?.popperRef?.onOpen(event, 0);
+};
+
+const handleAccountMenuKeydown = (event: KeyboardEvent) => {
+  if (!['Enter', ' ', 'ArrowDown'].includes(event.key)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  accountDropdownRef.value?.popperRef?.onOpen(event, 0);
+};
+
+watch(
+  () => router.currentRoute.value.fullPath,
+  () => {
+    toolsVisible.value = false;
+    messagePopoverVisible.value = false;
+    messageDialogVisible.value = false;
+    accountDropdownRef.value?.popperRef?.onClose(undefined, 0);
+  }
+);
+
+// 顶栏一次只展示一个面板，避免鼠标经过头像时与工具或消息面板重叠。
+watch(toolsVisible, visible => {
+  if (visible) {
+    messagePopoverVisible.value = false;
+    accountDropdownRef.value?.popperRef?.onClose(undefined, 0);
+  }
+});
+watch(messagePopoverVisible, visible => {
+  if (visible) {
+    toolsVisible.value = false;
+    accountDropdownRef.value?.popperRef?.onClose(undefined, 0);
+  }
+});
+watch(accountMenuVisible, visible => {
+  if (visible) {
+    toolsVisible.value = false;
+    messagePopoverVisible.value = false;
+  }
+});
 const messageLabel = computed(() => {
   const count = noticeStore.unreadCount.value;
   return count > 0 ? `${count} 条未读消息` : '消息盒子，暂无未读消息';
@@ -174,7 +369,7 @@ const setLayout = () => {
 };
 // 定义Command方法对象 通过key直接调用方法
 const commandMap: { [key: string]: any } = {
-  setLayout,
+  profile: () => router.push('/user/profile'),
   logout
 };
 const handleCommand = (command: string) => {
@@ -233,7 +428,7 @@ const handleCommand = (command: string) => {
 :deep(.message-badge > .el-badge__content.is-fixed) {
   top: -2px;
   right: auto;
-  left: 26px;
+  left: 24px;
   min-width: 20px;
   height: 20px;
   line-height: 16px;
@@ -248,6 +443,11 @@ const handleCommand = (command: string) => {
 :deep(.el-badge) {
   display: inline-flex;
   align-items: center;
+}
+
+// 角标脱离文档流，预留 99+ 的宽度，避免数字延伸到头像区域。
+:deep(.message-badge) {
+  padding-right: 16px;
 }
 
 :deep(.el-dropdown) {
@@ -348,11 +548,15 @@ const handleCommand = (command: string) => {
   }
 
   .right-menu {
+    --navbar-control-size: 40px;
+    --navbar-control-icon-size: 22px;
+    --navbar-tools-icon-size: 20px;
+    --navbar-avatar-size: 36px;
     height: 100%;
     line-height: 1;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 16px;
     margin-left: auto;
     flex-wrap: nowrap;
 
@@ -403,14 +607,22 @@ const handleCommand = (command: string) => {
 
     .message-trigger {
       display: inline-flex;
-      width: 40px;
-      height: 40px;
+      width: var(--navbar-control-size);
+      height: var(--navbar-control-size);
       padding: 0;
       cursor: pointer;
 
       :deep(.svg-icon) {
-        width: 22px;
-        height: 22px;
+        width: var(--navbar-control-icon-size);
+        height: var(--navbar-control-icon-size);
+      }
+
+      :deep(.svg-icon.is-reminding) {
+        animation: message-reminder-hop 0.4s ease-in-out;
+      }
+
+      :deep(.svg-icon.is-reminding.is-new-message) {
+        animation: message-new-reminder-hop 0.6s ease-in-out;
       }
 
       &.has-unread,
@@ -421,13 +633,9 @@ const handleCommand = (command: string) => {
       }
     }
 
-    :deep(.message-badge) {
-      margin-right: 8px;
-    }
-
     .avatar-container {
-      margin-left: 6px;
-      margin-right: 0;
+      margin-left: 0;
+      margin-right: 12px;
       flex-shrink: 0;
 
       .avatar-dropdown {
@@ -442,46 +650,199 @@ const handleCommand = (command: string) => {
         position: relative;
         display: flex;
         align-items: center;
-        gap: 8px;
-        height: 36px;
-        padding: 0 8px 0 4px;
-        border-radius: 999px;
+        justify-content: center;
+        width: var(--navbar-control-size);
+        height: var(--navbar-control-size);
+        padding: 2px;
+        border-radius: 50%;
         background: transparent;
         border: none;
         min-width: 0;
         cursor: pointer;
-        transition: background 0.3s;
+        transition:
+          background-color 0.2s,
+          box-shadow 0.2s;
 
         &:hover {
           background: var(--app-accent-soft);
         }
 
+        &.is-open,
+        &:focus-visible {
+          box-shadow: 0 0 0 2px var(--el-color-primary-light-5);
+          outline: none;
+        }
+
         .user-avatar {
           cursor: pointer;
-          width: 28px;
-          height: 28px;
+          width: var(--navbar-avatar-size);
+          height: var(--navbar-avatar-size);
           border-radius: 50%;
           object-fit: cover;
           box-shadow: none;
         }
+      }
+    }
 
-        .avatar-name {
-          max-width: 112px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-          color: var(--app-text-title);
-          font-size: 13px;
-          font-weight: 600;
-          line-height: 1.2;
-        }
+    .message-trigger,
+    .avatar-wrapper,
+    :deep(.navbar-tools-trigger) {
+      transition:
+        transform 0.18s ease,
+        background-color 0.18s ease,
+        color 0.18s ease,
+        box-shadow 0.18s ease;
 
-        .avatar-arrow {
-          color: var(--app-text-muted);
-          font-size: 12px;
-          flex-shrink: 0;
+      @media (hover: hover) and (pointer: fine) {
+        &:hover {
+          transform: translateY(-2px) scale(1.06);
+          background: var(--app-accent-soft);
+          box-shadow: 0 3px 10px var(--app-accent-soft);
         }
       }
+
+      &:active {
+        transform: scale(0.92);
+        box-shadow: none;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:active {
+          transform: none;
+        }
+      }
+    }
+  }
+}
+
+@keyframes message-reminder-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes message-new-reminder-hop {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0);
+  }
+  22% {
+    transform: translateY(-3px);
+  }
+  70% {
+    transform: translateY(-2px);
+  }
+}
+
+@media (max-width: 768px) {
+  .navbar .right-menu {
+    --navbar-control-size: 40px;
+    --navbar-control-icon-size: 22px;
+    --navbar-avatar-size: 36px;
+    gap: 12px;
+
+    .avatar-container {
+      margin-right: 4px;
+    }
+  }
+}
+</style>
+
+<style lang="scss">
+.account-menu-popper.el-popper {
+  padding: 8px;
+  width: 232px;
+
+  .el-dropdown-menu {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .account-menu-identity {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--app-surface-border);
+    line-height: 1.5;
+  }
+
+  .account-menu-avatar {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  .account-menu-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .account-menu-name,
+  .account-menu-login {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .account-menu-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--app-text-title);
+  }
+
+  .account-menu-login {
+    font-size: 12px;
+    color: var(--app-text-muted);
+  }
+
+  .el-dropdown-menu__item {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    margin: 2px 0;
+    padding: 0 10px;
+    font-size: 14px;
+    line-height: 40px;
+
+    > .el-icon {
+      flex-shrink: 0;
+      margin-right: 10px;
+      font-size: 16px;
+    }
+  }
+
+  .account-menu-label {
+    flex: 1;
+  }
+
+  .el-icon.account-menu-arrow {
+    margin-right: 0;
+    font-size: 12px;
+    color: var(--app-text-muted);
+  }
+
+  .account-menu-logout {
+    color: var(--el-color-danger);
+
+    &:hover,
+    &:focus {
+      color: var(--el-color-danger);
+      background: var(--el-color-danger-light-9);
     }
   }
 }
