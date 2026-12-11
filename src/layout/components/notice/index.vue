@@ -9,10 +9,10 @@
       <div class="head-box-actions">
         <template v-if="view === 'unread'">
           <el-button
-            data-action="submit"
+            data-action="read"
             class="head-box-toggle"
             type="primary"
-            plain
+            link
             size="small"
             :disabled="busy || !currentNewsList.length"
             @click="readAll"
@@ -26,17 +26,6 @@
             <el-radio-button value="unread">未读</el-radio-button>
             <el-radio-button value="read">已读</el-radio-button>
           </el-radio-group>
-          <el-button
-            data-action="sync"
-            class="head-box-toggle"
-            type="primary"
-            plain
-            size="small"
-            :disabled="historyLoading"
-            @click="refreshHistory"
-          >
-            刷新
-          </el-button>
         </template>
         <el-tooltip v-if="!expanded" content="展开消息盒子" placement="top">
           <el-button
@@ -51,9 +40,48 @@
       </div>
     </div>
     <el-tabs v-model="activeTab" class="message-tabs" stretch>
-      <el-tab-pane :label="view === 'unread' ? `系统 ${tabCount.system}` : '系统'" name="system"></el-tab-pane>
-      <el-tab-pane :label="view === 'unread' ? `通知 ${tabCount.notice}` : '通知'" name="notice"></el-tab-pane>
-      <el-tab-pane :label="view === 'unread' ? `工作 ${tabCount.workflow}` : '工作'" name="workflow"></el-tab-pane>
+      <el-tab-pane label="系统" name="system">
+        <template #label>
+          <span class="message-tab-label">
+            系统
+            <el-badge
+              v-if="view === 'unread' && tabCount.system > 0"
+              :value="tabCount.system"
+              :max="99"
+              type="danger"
+              class="message-tab-count"
+            />
+          </span>
+        </template>
+      </el-tab-pane>
+      <el-tab-pane label="通知" name="notice">
+        <template #label>
+          <span class="message-tab-label">
+            通知
+            <el-badge
+              v-if="view === 'unread' && tabCount.notice > 0"
+              :value="tabCount.notice"
+              :max="99"
+              type="danger"
+              class="message-tab-count"
+            />
+          </span>
+        </template>
+      </el-tab-pane>
+      <el-tab-pane label="工作" name="workflow">
+        <template #label>
+          <span class="message-tab-label">
+            工作
+            <el-badge
+              v-if="view === 'unread' && tabCount.workflow > 0"
+              :value="tabCount.workflow"
+              :max="99"
+              type="danger"
+              class="message-tab-count"
+            />
+          </span>
+        </template>
+      </el-tab-pane>
     </el-tabs>
     <div v-loading="isLoading" class="content-box">
       <el-empty v-if="showLoadError" description="消息加载失败">
@@ -71,9 +99,10 @@
             <div class="content-box-header">
               <div class="message-heading">
                 <div class="content-box-title">{{ v.title || '消息' }}</div>
-                <el-tag v-if="view === 'history'" size="small" :type="v.read ? 'info' : 'primary'" effect="light">
+                <span class="message-read-status" :class="{ 'is-unread': !v.read }">
+                  <span v-if="!v.read" class="unread-dot" aria-hidden="true"></span>
                   {{ v.read ? '已读' : '未读' }}
-                </el-tag>
+                </span>
               </div>
               <div class="message-actions">
                 <el-button
@@ -113,7 +142,7 @@
               <span class="content-box-time">{{ v.time }}</span>
               <el-button
                 v-if="!v.read && v.messageId != null"
-                data-action="submit"
+                data-action="read"
                 class="read-action"
                 type="primary"
                 link
@@ -121,7 +150,7 @@
                 :disabled="busy || isLoading"
                 @click="markRead(v)"
               >
-                {{ view === 'history' ? '标记已读' : '已读' }}
+                标记已读
               </el-button>
             </div>
           </div>
@@ -231,6 +260,9 @@ const refreshHistory = async () => {
 
 watch([view, activeTab, historyFilter], ([currentView]) => {
   expandedMessageIds.value = new Set();
+  // 视图或筛选变化后，旧查询不再属于当前列表。
+  historySequence++;
+  historyLoading.value = false;
   if (currentView !== 'history') return;
   historyRows.value = [];
   historyTotal.value = 0;
@@ -247,6 +279,11 @@ watch([historyPage, historyPageSize], () => {
     historyRows.value = [];
     void refreshHistory();
   }
+});
+
+watch([view, activeTab, historyFilter, historyPage, historyPageSize], async () => {
+  await nextTick();
+  noticeBoxRef.value?.querySelector('.content-box')?.scrollTo({ top: 0 });
 });
 
 // 实时推送和已读操作先更新消息盒子，历史记录同步刷新当前筛选结果。
@@ -326,7 +363,13 @@ const measureExpandableMessages = () => {
 const syncAfterRead = () => {
   historyRefreshPending ||= view.value === 'history' && historyFilter.value !== 'read';
   historyStoreSyncPaused = true;
-  if (readSyncPromise) return;
+  if (readSyncPromise) {
+    // initMessageBox 会合并并发调用，并在当前查询结束后补查最后一次已读操作。
+    void initMessageBox().catch(() => {
+      // 同步失败仍保留本地已读结果，下次打开消息盒子时校准。
+    });
+    return;
+  }
   readSyncPromise = initMessageBox()
     .catch(() => {
       // 本地阅读状态已更新，后台同步失败时由下一次消息同步恢复计数。
@@ -390,6 +433,10 @@ const markRead = async (current: DisplayedMessage) => {
   busy.value = true;
   try {
     await markMessagesRead([current.messageId]);
+    // 成功后立即更新记录中的状态，后台同步只负责校准列表与计数。
+    historyRows.value.forEach(item => {
+      if (String(item.messageId) === String(current.messageId)) item.readStatus = 1;
+    });
     noticeStore.markReadBatch([current.messageId]);
     syncAfterRead();
     return true;
@@ -401,8 +448,12 @@ const markRead = async (current: DisplayedMessage) => {
 };
 
 const openNotice = async (current: DisplayedMessage) => {
-  if (current.path && (current.read || (await markRead(current)))) {
-    await router.push(current.path);
+  const path = current.path;
+  if (!path) return;
+  // 阅读状态同步失败不应阻断详情访问；markRead 自行处理失败并保留未读状态。
+  if (!current.read) void markRead(current);
+  const failure = await router.push(path);
+  if (!failure || router.currentRoute.value.fullPath === router.resolve(path).fullPath) {
     emit('navigate');
   }
 };
@@ -430,11 +481,14 @@ const readAll = async () => {
 .layout-navbars-breadcrumb-user-news {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   min-width: 0;
 
   .head-box :deep(.el-radio-group) {
     display: flex;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 12px;
+    padding: 0;
   }
 
   .head-box :deep(.el-radio-button + .el-radio-button) {
@@ -442,20 +496,34 @@ const readAll = async () => {
   }
 
   .head-box :deep(.el-radio-button__inner) {
-    border-left: 1px solid var(--el-border-color) !important;
-    border-radius: var(--el-border-radius-base) !important;
+    padding: 7px 12px;
+    border: 0 !important;
+    border-radius: var(--app-radius-sm) !important;
+    background: transparent;
+    box-shadow: none !important;
+    color: var(--app-text-muted);
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  .head-box :deep(.el-radio-button.is-active .el-radio-button__inner) {
+    color: var(--app-accent-strong);
+    background: var(--app-accent-soft);
+    font-weight: 600;
   }
 
   .head-box {
     display: flex;
-    flex: 0 0 40px;
-    border-bottom: 1px solid var(--app-surface-border);
+    flex: 0 0 auto;
+
     box-sizing: border-box;
     color: var(--app-text-title);
     justify-content: space-between;
-    height: 40px;
+    min-height: 34px;
     align-items: center;
-    padding: 0 2px 10px;
+    padding: 0;
+    gap: 12px;
 
     .head-box-title {
       font-size: 12px;
@@ -466,7 +534,7 @@ const readAll = async () => {
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      gap: 12px;
+      gap: 16px;
       min-width: 0;
     }
 
@@ -477,25 +545,94 @@ const readAll = async () => {
 
   .message-tabs {
     flex: 0 0 auto;
-    padding-top: 6px;
+    padding: 4px;
+    border-radius: var(--app-radius-md);
+    background: var(--app-elevated-soft-bg);
 
     :deep(.el-tabs__header) {
       margin-bottom: 0;
     }
 
-    :deep(.el-tabs__nav-wrap::after) {
-      background: var(--app-surface-border);
+    :deep(.el-tabs__nav-wrap::after),
+    :deep(.el-tabs__active-bar) {
+      display: none;
+    }
+
+    :deep(.el-tabs__nav) {
+      --message-tab-index: 0;
+      position: relative;
+      isolation: isolate;
+      width: 100%;
+      gap: 0;
+
+      &:has([id='tab-notice'][aria-selected='true']) {
+        --message-tab-index: 1;
+      }
+
+      &:has([id='tab-workflow'][aria-selected='true']) {
+        --message-tab-index: 2;
+      }
+
+      &::before {
+        content: '';
+        position: absolute;
+        inset: 0 auto 0 0;
+        z-index: -1;
+        width: calc(100% / 3);
+        border-radius: var(--app-radius-sm);
+        background: var(--app-surface-bg);
+        box-shadow: var(--app-shadow-sm);
+        transform: translateX(calc(var(--message-tab-index) * 100%));
+        transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
     }
 
     :deep(.el-tabs__item) {
-      font-size: 12px;
-      height: 34px;
+      flex: 1 1 0;
+      font-size: 13px;
+      height: 36px;
+      padding: 0 12px !important;
+      margin: 0;
       color: var(--app-text-muted);
+      border: 0;
+      background: transparent;
+      transition: color 0.2s ease;
+
+      &:hover {
+        color: var(--app-accent-strong);
+      }
+
+      &.is-active {
+        color: var(--app-accent-strong);
+        font-weight: 600;
+      }
     }
 
-    :deep(.el-tabs__item.is-active) {
-      color: var(--app-accent-strong);
-      font-weight: 600;
+    .message-tab-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .message-tab-count {
+      display: inline-flex;
+
+      :deep(.el-badge__content) {
+        height: 18px;
+        min-width: 18px;
+        padding: 0 5px;
+        border: 0;
+        border-radius: 9px;
+        font-size: 11px;
+        line-height: 18px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :deep(.el-tabs__nav::before),
+      :deep(.el-tabs__item) {
+        transition: none;
+      }
     }
   }
 
@@ -504,8 +641,7 @@ const readAll = async () => {
     flex: 0 0 auto;
     align-items: center;
     justify-content: flex-end;
-    padding: 8px 2px 0;
-    border-top: 1px solid var(--app-surface-border);
+    padding: 4px 0 0;
   }
 
   .history-pagination {
@@ -525,23 +661,29 @@ const readAll = async () => {
     height: 300px;
     overflow: auto;
     font-size: 13px;
-    padding: 8px 0 0;
+    padding: 2px 2px 4px;
+    scrollbar-gutter: stable;
 
     .content-box-item {
       display: flex;
       gap: 10px;
       align-items: flex-start;
       padding: 12px;
-      margin: 4px 0 10px;
+      margin: 0 0 8px;
       border: 1px solid var(--app-surface-border);
-      border-radius: 12px;
+      border-radius: var(--app-radius-base);
+      background: var(--app-surface-bg);
       transition:
-        background-color 0.2s ease,
-        transform 0.2s ease;
+        border-color 0.2s ease,
+        background-color 0.2s ease;
+
+      &:last-child {
+        margin-bottom: 0;
+      }
 
       &:hover {
-        background: var(--app-accent-soft);
-        transform: translateY(-1px);
+        border-color: var(--el-color-primary-light-5);
+        background: var(--app-elevated-soft-bg);
       }
 
       .content-box-message,
@@ -602,8 +744,28 @@ const readAll = async () => {
         display: flex;
         align-items: center;
         flex-wrap: wrap;
-        gap: 6px;
+        gap: 8px;
         min-width: 0;
+      }
+
+      .message-read-status {
+        display: inline-flex;
+        align-items: center;
+        flex-shrink: 0;
+        gap: 5px;
+        font-size: 12px;
+        color: var(--app-text-muted);
+
+        &.is-unread {
+          color: var(--el-color-danger);
+        }
+      }
+
+      .unread-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
       }
 
       .detail-action,
@@ -624,9 +786,9 @@ const readAll = async () => {
       .content-box-title {
         min-width: 0;
         overflow-wrap: anywhere;
-        font-size: 12px;
+        font-size: 14px;
         font-weight: 600;
-        color: var(--app-accent-strong);
+        color: var(--app-text-title);
       }
     }
   }
@@ -658,12 +820,13 @@ const readAll = async () => {
       flex-wrap: wrap;
       height: auto;
       min-height: 40px;
-      padding-bottom: 8px;
+      padding: 0;
       row-gap: 8px;
     }
 
     .head-box-actions {
       margin-left: auto;
+      flex-wrap: wrap;
     }
   }
 

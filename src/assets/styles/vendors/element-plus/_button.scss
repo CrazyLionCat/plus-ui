@@ -65,7 +65,8 @@ $button-roles: (
   'blue': (
     '.el-button--primary',
     '[data-action="edit"]',
-    '[data-action="copy"]'
+    '[data-action="copy"]',
+    '[data-action="read"]'
   ),
   'red': (
     '.el-button--danger',

@@ -54,17 +54,36 @@
       </template>
       <el-tooltip :content="$t('navbar.message')" effect="dark" placement="bottom">
         <div>
-          <el-popover v-model:visible="messagePopoverVisible" placement="bottom" trigger="click" transition="el-zoom-in-top" :width="300" :persistent="false">
+          <el-popover
+            v-model:visible="messagePopoverVisible"
+            placement="bottom"
+            trigger="click"
+            transition="el-zoom-in-top"
+            :width="300"
+            :persistent="false"
+          >
             <template #reference>
               <el-badge :value="noticeStore.unreadCount.value > 0 ? noticeStore.unreadCount.value : ''" :max="99">
                 <div class="right-menu-item hover-effect message-trigger"><svg-icon icon-class="message" /></div>
               </el-badge>
             </template>
-            <notice v-model:active-tab="messageActiveTab" @expand="openExpandedMessages" @navigate="messagePopoverVisible = false" />
+            <notice
+              v-model:active-tab="messageActiveTab"
+              @expand="openExpandedMessages"
+              @navigate="messagePopoverVisible = false"
+            />
           </el-popover>
         </div>
       </el-tooltip>
-      <el-dialog v-model="messageDialogVisible" title="消息盒子" width="min(760px, 94vw)" :fullscreen="appStore.device === 'mobile'" append-to-body destroy-on-close>
+      <el-dialog
+        v-model="messageDialogVisible"
+        class="message-box-dialog"
+        title="消息盒子"
+        width="min(760px, 94vw)"
+        :fullscreen="appStore.device === 'mobile'"
+        append-to-body
+        destroy-on-close
+      >
         <template #header>
           <span class="message-dialog-title">消息盒子</span>
         </template>

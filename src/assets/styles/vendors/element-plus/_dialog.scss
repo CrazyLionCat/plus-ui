@@ -107,3 +107,27 @@
   justify-content: flex-end;
   gap: 12px;
 }
+
+.el-overlay .el-overlay-dialog .el-dialog.message-box-dialog {
+  padding: 0;
+
+  .el-dialog__header {
+    padding: 16px 20px;
+    background: var(--app-surface-bg);
+  }
+
+  .el-dialog__body {
+    padding: 16px !important;
+    overflow: hidden;
+    background: var(--app-surface-bg);
+  }
+
+  &.is-fullscreen {
+    border-radius: 0;
+
+    .el-dialog__body {
+      max-height: none !important;
+      height: calc(100dvh - 64px);
+    }
+  }
+}
