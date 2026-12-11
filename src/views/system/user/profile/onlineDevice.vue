@@ -8,8 +8,12 @@
       </el-table-column>
       <el-table-column label="主机" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
       <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true" />
-      <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true" />
-      <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true" />
+      <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.os" kind="system" /></template>
+        </el-table-column>
+      <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.browser" kind="browser" /></template>
+        </el-table-column>
       <el-table-column label="登录时间" align="center" prop="loginTime" width="180">
         <template #default="scope">
           <span>{{ parseTime(scope.row.loginTime) }}</span>
@@ -27,6 +31,7 @@
 </template>
 
 <script setup name="Online" lang="ts">
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import { delOnline } from '@/api/monitor/online';
 import modal from '@/plugins/modal';
 import tab from '@/plugins/tab';

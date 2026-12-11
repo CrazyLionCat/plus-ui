@@ -121,7 +121,6 @@
         @sort-change="handleSortChange"
       >
         <el-table-column type="selection" width="50" align="center" />
-        <el-table-column label="日志编号" align="center" prop="operId" />
         <el-table-column label="系统模块" align="center" prop="title" :show-overflow-tooltip="true" />
         <el-table-column label="操作类型" align="center" prop="businessType">
           <template #default="scope">
@@ -144,8 +143,12 @@
             <dict-tag :options="sys_device_type" :value="scope.row.deviceType" />
           </template>
         </el-table-column>
-        <el-table-column label="浏览器" align="center" prop="browser" width="110" :show-overflow-tooltip="true" />
-        <el-table-column label="操作系统" align="center" prop="os" width="110" :show-overflow-tooltip="true" />
+        <el-table-column label="浏览器" align="center" prop="browser" width="110" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.browser" kind="browser" /></template>
+        </el-table-column>
+        <el-table-column label="操作系统" align="center" prop="os" width="110" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.os" kind="system" /></template>
+        </el-table-column>
         <el-table-column label="操作地址" align="center" prop="operIp" width="130" :show-overflow-tooltip="true" />
         <el-table-column label="操作状态" align="center" prop="status">
           <template #default="scope">
@@ -206,6 +209,7 @@
 </template>
 
 <script setup name="Operlog" lang="ts">
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import { list, delOperlog, cleanOperlog } from '@/api/monitor/operlog';
 import { OperLogForm, OperLogQuery, OperLogVO } from '@/api/monitor/operlog/types';
 import { useLoading } from '@/hooks/async/useLoading';

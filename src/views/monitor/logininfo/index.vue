@@ -103,7 +103,6 @@
         @sort-change="handleSortChange"
       >
         <el-table-column type="selection" width="55" align="center" />
-        <el-table-column label="访问编号" align="center" prop="infoId" />
         <el-table-column
           label="用户名称"
           align="center"
@@ -120,8 +119,12 @@
         </el-table-column>
         <el-table-column label="地址" align="center" prop="ipaddr" :show-overflow-tooltip="true" />
         <el-table-column label="登录地点" align="center" prop="loginLocation" :show-overflow-tooltip="true" />
-        <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true" />
-        <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true" />
+        <el-table-column label="操作系统" align="center" prop="os" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.os" kind="system" /></template>
+        </el-table-column>
+        <el-table-column label="浏览器" align="center" prop="browser" :show-overflow-tooltip="true">
+          <template #default="{ row }"><device-value :value="row.browser" kind="browser" /></template>
+        </el-table-column>
         <el-table-column label="登录状态" align="center" prop="status">
           <template #default="scope">
             <dict-tag :options="sys_common_status" :value="scope.row.status" />
@@ -154,6 +157,7 @@
 </template>
 
 <script setup name="LoginInfo" lang="ts">
+import DeviceValue from '@/components/DeviceValue/index.vue';
 import { list, delLoginInfo, cleanLoginInfo, unlockLoginInfo } from '@/api/monitor/logininfo';
 import { LoginInfoQuery, LoginInfoVO } from '@/api/monitor/logininfo/types';
 import { useLoading } from '@/hooks/async/useLoading';

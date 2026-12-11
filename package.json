@@ -23,6 +23,8 @@
   "dependencies": {
     "@element-plus/icons-vue": "2.3.2",
     "@highlightjs/vue-plugin": "2.1.2",
+    "@iconify-icons/logos": "^2.0.8",
+    "@iconify-icons/simple-icons": "^2.0.13",
     "@iconify/vue": "^5.0.4",
     "@noble/ciphers": "^2.4.0",
     "@vueuse/core": "15.0.0",
