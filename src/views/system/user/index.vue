@@ -447,12 +447,12 @@
 
     <!-- 用户详情抽屉 -->
     <user-view-drawer ref="userViewRef" />
+    <auth-role-dialog ref="authRoleRef" @saved="getList" />
   </div>
 </template>
 
 <script setup name="User" lang="ts">
 import { to } from 'await-to-js';
-import { useRouter } from 'vue-router';
 import { getConfigKey } from '@/api/system/config';
 import { DeptTreeVO, DeptVO } from '@/api/system/dept/types';
 import { optionselect } from '@/api/system/post';
@@ -475,8 +475,8 @@ import { checkPermi } from '@/utils/permission';
 import { globalHeaders } from '@/utils/request';
 import { download as requestDownload } from '@/utils/request';
 import UserViewDrawer from './view.vue';
+import AuthRoleDialog from './authRoleDialog.vue';
 
-const router = useRouter();
 const { sys_normal_disable, sys_user_gender } = toRefs<any>(useDict('sys_normal_disable', 'sys_user_gender'));
 const userList = ref<UserVO[]>();
 const { loading, withLoading } = useLoading(true);
@@ -521,6 +521,7 @@ const userFormRef = ref<ElFormInstance>();
 const uploadRef = ref<ElUploadInstance>();
 const formDialogRef = ref<ElDialogInstance>();
 const userViewRef = ref<InstanceType<typeof UserViewDrawer>>();
+const authRoleRef = ref<InstanceType<typeof AuthRoleDialog>>();
 
 const initFormData: UserForm = {
   userId: undefined,
@@ -683,10 +684,9 @@ const handleStatusChange = async (row: Partial<UserVO>) => {
     row.status = row.status === '0' ? '1' : '0';
   }
 };
-/** 跳转角色分配 */
+/** 打开用户角色分配弹窗，保留列表筛选和分页。 */
 const handleAuthRole = (row: Partial<UserVO>) => {
-  const userId = row.userId;
-  router.push('/system/user-auth/role/' + userId);
+  authRoleRef.value?.openDialog(row);
 };
 
 /** 重置密码按钮操作 */
