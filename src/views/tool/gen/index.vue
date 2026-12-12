@@ -188,26 +188,93 @@
     </el-card>
 
     <!-- 预览界面 -->
-    <el-dialog v-model="dialog.visible" :title="dialog.title" width="80%" top="5vh" append-to-body class="scrollbar">
-      <el-tabs v-model="preview.activeName">
-        <el-tab-pane
-          v-for="(value, key) in preview.data"
-          :key="value"
-          :label="key.substring(key.lastIndexOf('/') + 1, key.indexOf('.ftl'))"
-          :name="key.substring(key.lastIndexOf('/') + 1, key.indexOf('.ftl'))"
-        >
-          <el-link
-            v-copyText="value"
-            v-copyText:callback="copyTextSuccess"
-            underline="never"
-            icon="DocumentCopy"
-            style="float: right"
+    <el-dialog
+      v-model="dialog.visible"
+      :title="dialog.title"
+      width="min(1440px, calc(100vw - 64px))"
+      top="5vh"
+      append-to-body
+      class="gen-preview-dialog"
+    >
+      <div
+        v-loading="preview.loading"
+        class="preview-layout"
+        ref="previewLayoutRef"
+        :style="{ '--preview-file-width': `${preview.fileWidth}px` }"
+      >
+        <aside class="preview-file-panel">
+          <el-tree
+            :data="previewFileTree"
+            :props="previewTreeProps"
+            :current-node-key="preview.activeKey"
+            node-key="key"
+            highlight-current
+            default-expand-all
+            :expand-on-click-node="false"
+            @node-click="handlePreviewFileSelect"
           >
-            &nbsp;复制
-          </el-link>
-          <highlightjs :code="value" />
-        </el-tab-pane>
-      </el-tabs>
+            <template #default="{ data }">
+              <span class="preview-file-node">
+                <el-icon>
+                  <Folder v-if="data.children?.length" />
+                  <Document v-else />
+                </el-icon>
+                <el-tooltip :content="data.label" placement="right" :show-after="400">
+                  <span class="preview-file-name">{{ data.label }}</span>
+                </el-tooltip>
+              </span>
+            </template>
+          </el-tree>
+        </aside>
+        <div
+          class="preview-resizer"
+          role="separator"
+          aria-label="调整文件列表宽度"
+          aria-orientation="vertical"
+          :aria-valuenow="preview.fileWidth"
+          tabindex="0"
+          @pointerdown="startResizePreview"
+          @keydown.left.prevent="resizePreviewByKey(-16)"
+          @keydown.right.prevent="resizePreviewByKey(16)"
+        ></div>
+        <section class="preview-code-panel">
+          <div class="preview-code-toolbar">
+            <span class="preview-file-path">{{ preview.activePath }}</span>
+            <div class="preview-code-actions">
+              <el-button
+                v-if="preview.activeKey"
+                data-action="view"
+                link
+                type="info"
+                @click="preview.highlightEnabled = !preview.highlightEnabled"
+              >
+                {{ preview.highlightEnabled ? '纯文本' : '语法高亮' }}
+              </el-button>
+              <el-button
+                v-if="preview.activeKey"
+                v-copyText="preview.data[preview.activeKey]"
+                v-copyText:callback="copyTextSuccess"
+                data-action="copy"
+                link
+                type="primary"
+                icon="DocumentCopy"
+              >
+                复制
+              </el-button>
+            </div>
+          </div>
+          <highlightjs
+            v-if="preview.activeKey && preview.highlightEnabled"
+            :language="previewLanguage"
+            :code="preview.data[preview.activeKey]"
+          />
+          <pre
+            v-else-if="preview.activeKey"
+            class="preview-plain-code"
+          ><code>{{ preview.data[preview.activeKey] }}</code></pre>
+          <el-empty v-else description="没有可预览的文件" />
+        </section>
+      </div>
     </el-dialog>
     <import-table ref="importRef" @ok="handleQuery" />
   </div>
@@ -252,10 +319,77 @@ const queryParams = ref<TableQuery>({
 
 const preview = ref<{
   data: Record<string, string>;
-  activeName: string;
+  activeKey: string;
+  activePath: string;
+  loading: boolean;
+  highlightEnabled: boolean;
+  fileWidth: number;
 }>({
   data: {},
-  activeName: 'domain.java'
+  activeKey: '',
+  activePath: '',
+  loading: false,
+  highlightEnabled: false,
+  fileWidth: 240
+});
+type PreviewFileNode = { label: string; key?: string; children?: PreviewFileNode[] };
+const previewTreeProps = { label: 'label', children: 'children' };
+const previewLayoutRef = ref<HTMLElement>();
+let stopPreviewResize: (() => void) | undefined;
+const previewLanguage = computed(() => {
+  const extension = preview.value.activePath.split('.').pop()?.toLowerCase();
+  const languageByExtension: Record<string, string> = {
+    java: 'java',
+    xml: 'xml',
+    sql: 'sql',
+    ts: 'typescript',
+    tsx: 'typescript',
+    js: 'javascript',
+    jsx: 'javascript',
+    json: 'json',
+    html: 'xml',
+    css: 'css',
+    scss: 'scss',
+    yml: 'yaml',
+    yaml: 'yaml'
+  };
+  return extension ? (languageByExtension[extension] ?? 'plaintext') : 'plaintext';
+});
+const previewFileTree = computed<PreviewFileNode[]>(() => {
+  const roots: PreviewFileNode[] = [];
+  for (const path of Object.keys(preview.value.data)) {
+    const parts = path.split('/');
+    let nodes = roots;
+    parts.forEach((part, index) => {
+      let node = nodes.find(item => item.label === part);
+      if (!node) {
+        node = { label: part, key: parts.slice(0, index + 1).join('/') };
+        nodes.push(node);
+      }
+      if (index === parts.length - 1) {
+        node.key = path;
+      } else {
+        node.children ??= [];
+        nodes = node.children;
+      }
+    });
+  }
+  const compressFolders = (nodes: PreviewFileNode[]): PreviewFileNode[] =>
+    nodes.map(node => {
+      if (!node.children?.length) return node;
+      const pathParts = [node.label];
+      let current = node;
+      while (current.children?.length === 1 && current.children[0].children?.length) {
+        current = current.children[0];
+        pathParts.push(current.label);
+      }
+      return {
+        ...current,
+        label: pathParts.join(' / '),
+        children: compressFolders(current.children ?? [])
+      };
+    });
+  return compressFolders(roots);
 });
 const {
   ids,
@@ -324,10 +458,58 @@ const { resetQuery } = useSearchReset({
 });
 /** 预览按钮 */
 const handlePreview = async (row: Partial<TableVO>) => {
-  const res = await previewTable(row.tableId);
-  preview.value.data = res.data;
+  preview.value.data = {};
+  preview.value.activeKey = '';
+  preview.value.activePath = '';
+  preview.value.loading = true;
+  preview.value.highlightEnabled = false;
   openPreviewDialog();
-  preview.value.activeName = 'domain.java';
+  try {
+    const res = await previewTable(row.tableId);
+    preview.value.data = res.data;
+    const firstFile = Object.keys(res.data)[0];
+    preview.value.activeKey = firstFile ?? '';
+    preview.value.activePath = firstFile ?? '';
+  } finally {
+    preview.value.loading = false;
+  }
+};
+/** 切换代码预览文件。 */
+const handlePreviewFileSelect = (node: PreviewFileNode) => {
+  if (!node.key || node.children?.length) return;
+  preview.value.activeKey = node.key;
+  preview.value.activePath = node.key;
+};
+const resizePreviewByKey = (offset: number) => {
+  preview.value.fileWidth = Math.min(480, Math.max(200, preview.value.fileWidth + offset));
+};
+const startResizePreview = (event: PointerEvent) => {
+  if (event.button !== 0 || stopPreviewResize) return;
+  event.preventDefault();
+  const startX = event.clientX;
+  const startWidth = preview.value.fileWidth;
+  let currentWidth = startWidth;
+  const layout = previewLayoutRef.value;
+  if (!layout) return;
+  const resize = (moveEvent: PointerEvent) => {
+    currentWidth = Math.min(480, Math.max(200, startWidth + moveEvent.clientX - startX));
+    layout.style.setProperty('--preview-file-width', `${currentWidth}px`);
+  };
+  const stopResize = () => {
+    window.removeEventListener('pointermove', resize);
+    window.removeEventListener('pointerup', stopResize);
+    window.removeEventListener('pointercancel', stopResize);
+    window.removeEventListener('blur', stopResize);
+    document.body.classList.remove('is-resizing-preview');
+    stopPreviewResize = undefined;
+    preview.value.fileWidth = currentWidth;
+  };
+  stopPreviewResize = stopResize;
+  document.body.classList.add('is-resizing-preview');
+  window.addEventListener('pointermove', resize);
+  window.addEventListener('pointerup', stopResize);
+  window.addEventListener('pointercancel', stopResize);
+  window.addEventListener('blur', stopResize);
 };
 /** 复制代码成功 */
 const copyTextSuccess = () => {
@@ -361,6 +543,11 @@ onMounted(() => {
   getList();
   getDataNameList();
 });
+
+onBeforeUnmount(() => {
+  stopPreviewResize?.();
+  document.body.classList.remove('is-resizing-preview');
+});
 </script>
 
 <style lang="scss" scoped>
@@ -368,10 +555,132 @@ onMounted(() => {
 
 @include pageShell.table-crud-page;
 
-.el-tab-pane {
-  background-color: #282c34;
-  .el-link {
-    color: #fff;
+:global(.gen-preview-dialog .el-dialog__body) {
+  padding-top: 8px;
+}
+
+:global(.gen-preview-dialog .preview-layout) {
+  display: grid;
+  grid-template-columns: minmax(0, var(--preview-file-width)) 8px minmax(0, 1fr);
+  height: min(68vh, 720px);
+  min-height: 360px;
+}
+
+:global(.gen-preview-dialog .preview-resizer) {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+:global(.gen-preview-dialog .preview-resizer::after) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--app-surface-border);
+  content: '';
+  transition: background-color 0.15s ease;
+}
+
+:global(.gen-preview-dialog .preview-resizer:hover::after),
+:global(.gen-preview-dialog .preview-resizer:focus-visible::after) {
+  background: var(--el-color-primary);
+}
+
+:global(body.is-resizing-preview) {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+:global(.gen-preview-dialog .preview-file-panel),
+:global(.gen-preview-dialog .preview-code-panel) {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--app-surface-border);
+  border-radius: var(--app-radius-md);
+  background: var(--app-surface-bg);
+}
+
+:global(.gen-preview-dialog .preview-file-panel) {
+  padding: 8px;
+}
+
+:global(.gen-preview-dialog .preview-file-node) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+:global(.gen-preview-dialog .preview-file-name) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(.gen-preview-dialog .preview-code-toolbar) {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--app-surface-border);
+  background: var(--app-surface-bg);
+}
+
+:global(.gen-preview-dialog .preview-code-actions) {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+:global(.gen-preview-dialog .preview-file-path) {
+  overflow: hidden;
+  color: var(--app-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:global(.gen-preview-dialog .preview-code-panel pre) {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  border-radius: 0;
+}
+
+:global(.gen-preview-dialog .preview-plain-code) {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  color: #abb2bf;
+  background: #282c34;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre;
+}
+
+:global(.gen-preview-dialog .preview-code-panel) {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 700px) {
+  :global(.gen-preview-dialog .preview-layout) {
+    grid-template-columns: minmax(0, min(var(--preview-file-width), 34vw)) 8px minmax(0, 1fr);
+    gap: 8px;
+    height: 68vh;
+    min-height: 300px;
   }
 }
 </style>
