@@ -110,17 +110,30 @@
         @selection-change="handleTableSelectionChange"
       >
         <el-table-column type="selection" align="center" width="55"></el-table-column>
-        <el-table-column label="序号" type="index" width="50" align="center">
+        <el-table-column label="数据源" align="center" prop="dataName" min-width="110" :show-overflow-tooltip="true" />
+        <el-table-column label="表名称" align="center" prop="tableName" min-width="160" :show-overflow-tooltip="true" />
+        <el-table-column
+          label="表描述"
+          align="center"
+          prop="tableComment"
+          min-width="150"
+          :show-overflow-tooltip="true"
+        />
+        <el-table-column label="实体" align="center" prop="className" min-width="130" :show-overflow-tooltip="true" />
+        <el-table-column label="模板类型" align="center" width="100">
           <template #default="scope">
-            <span>{{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}</span>
+            <el-tag :type="scope.row.tplCategory === 'tree' ? 'warning' : 'primary'" effect="light">
+              {{ scope.row.tplCategory === 'tree' ? '树表' : '单表' }}
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="数据源" align="center" prop="dataName" :show-overflow-tooltip="true" />
-        <el-table-column label="表名称" align="center" prop="tableName" :show-overflow-tooltip="true" />
-        <el-table-column label="表描述" align="center" prop="tableComment" :show-overflow-tooltip="true" />
-        <el-table-column label="实体" align="center" prop="className" :show-overflow-tooltip="true" />
-        <el-table-column label="创建时间" align="center" prop="createTime" width="160" />
-        <el-table-column label="更新时间" align="center" prop="updateTime" width="160" />
+        <el-table-column label="前端类型" align="center" width="100">
+          <template #default="scope">
+            <el-tag :type="scope.row.frontendType === 'react' ? 'success' : 'info'" effect="light">
+              {{ scope.row.frontendType === 'react' ? 'React' : 'Vue' }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" fixed="right" align="center" width="228" class-name="table-actions">
           <template #default="scope">
             <div class="table-action-buttons is-icon">
