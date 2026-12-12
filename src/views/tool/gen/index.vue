@@ -28,16 +28,6 @@
               @keyup.enter="handleQuery"
             />
           </el-form-item>
-          <el-form-item label="创建时间" style="width: 308px">
-            <el-date-picker
-              v-model="dateRange"
-              value-format="YYYY-MM-DD"
-              type="daterange"
-              range-separator="-"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-            ></el-date-picker>
-          </el-form-item>
           <el-form-item>
             <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
             <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
@@ -294,12 +284,11 @@
 </template>
 
 <script setup name="Gen" lang="ts">
-import { useRoute } from 'vue-router';
+import { isNavigationFailure, NavigationFailureType, useRoute } from 'vue-router';
 import { delTable, getDataNames, listTable, previewTable, synchDb } from '@/api/tool/gen';
 import { TableQuery, TableVO } from '@/api/tool/gen/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDialogState } from '@/hooks/dialog/useDialogState';
-import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
@@ -314,7 +303,6 @@ const tableList = ref<TableVO[]>([]);
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const total = ref(0);
-const { dateRange, applyDateRange, resetDateRange } = useDateRangeQuery();
 const uniqueId = ref('');
 const dataNameList = ref<Array<string>>([]);
 
@@ -349,6 +337,7 @@ type PreviewFileNode = { label: string; key?: string; children?: PreviewFileNode
 const previewTreeProps = { label: 'label', children: 'children' };
 const previewLayoutRef = ref<HTMLElement>();
 let stopPreviewResize: (() => void) | undefined;
+let previewRequestId = 0;
 const previewLanguage = computed(() => {
   const extension = preview.value.activePath.split('.').pop()?.toLowerCase();
   const languageByExtension: Record<string, string> = {
@@ -426,7 +415,7 @@ const getDataNameList = async () => {
 /** 查询表集合 */
 const getList = async () => {
   await withLoading(async () => {
-    const res = await listTable(applyDateRange(queryParams.value));
+    const res = await listTable(queryParams.value);
     tableList.value = res.data?.rows;
     total.value = res.data?.total;
   });
@@ -462,15 +451,13 @@ const { resetQuery } = useSearchReset({
   queryFormRef,
   queryParams,
   pageNumKey: 'pageNum',
-  resetExtras: () => {
-    resetDateRange();
-  },
   afterReset: () => {
     handleQuery();
   }
 });
 /** 预览按钮 */
 const handlePreview = async (row: Partial<TableVO>) => {
+  const requestId = ++previewRequestId;
   preview.value.data = {};
   preview.value.activeKey = '';
   preview.value.activePath = '';
@@ -479,12 +466,14 @@ const handlePreview = async (row: Partial<TableVO>) => {
   openPreviewDialog();
   try {
     const res = await previewTable(row.tableId);
-    preview.value.data = res.data;
-    const firstFile = Object.keys(res.data)[0];
+    if (requestId !== previewRequestId) return;
+    const data = res.data ?? {};
+    preview.value.data = data;
+    const firstFile = Object.keys(data)[0];
     preview.value.activeKey = firstFile ?? '';
     preview.value.activePath = firstFile ?? '';
   } finally {
-    preview.value.loading = false;
+    if (requestId === previewRequestId) preview.value.loading = false;
   }
 };
 /** 切换代码预览文件。 */
@@ -531,10 +520,27 @@ const copyTextSuccess = () => {
 /** 修改按钮操作 */
 const handleEditTable = (row?: Partial<TableVO>) => {
   const tableId = row?.tableId || ids.value[0];
-  router.push({
-    path: '/tool/gen-edit/index/' + tableId,
-    query: { pageNum: queryParams.value.pageNum }
-  });
+  if (!tableId) {
+    modal.msgWarning('请先选择数据表');
+    return;
+  }
+  void router
+    .push({
+      path: '/tool/gen-edit/index/' + tableId,
+      query: { pageNum: queryParams.value.pageNum }
+    })
+    .then(failure => {
+      if (
+        failure &&
+        !isNavigationFailure(failure, NavigationFailureType.duplicated) &&
+        !isNavigationFailure(failure, NavigationFailureType.cancelled)
+      ) {
+        modal.msgError('打开生成配置失败，请重试');
+      }
+    })
+    .catch(() => {
+      modal.msgError('打开生成配置失败，请重试');
+    });
 };
 /** 删除按钮操作 */
 const handleDelete = async (row?: Partial<TableVO>) => {
@@ -550,7 +556,6 @@ onMounted(() => {
   if (time != null && time != uniqueId.value) {
     uniqueId.value = time as string;
     queryParams.value.pageNum = Number(route.query.pageNum);
-    resetDateRange();
     queryFormRef.value?.resetFields();
   }
   getList();
@@ -558,6 +563,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  previewRequestId++;
   stopPreviewResize?.();
   document.body.classList.remove('is-resizing-preview');
 });
