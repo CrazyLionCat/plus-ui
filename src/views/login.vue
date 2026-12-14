@@ -485,16 +485,19 @@ onMounted(() => {
   color: var(--app-text-muted);
 }
 
-.login-form :deep(.el-button.is-circle) {
-  background: var(--app-elevated-soft-bg);
-  border: 1px solid var(--app-surface-border);
-  color: var(--app-text-muted);
-}
+.social-actions :deep(.el-button.is-circle) {
+  --action-color: var(--app-elevated-soft-bg);
+  --action-hover: rgba(53, 109, 255, 0.12);
+  --action-active: var(--action-hover);
+  border: 1px solid var(--app-surface-border) !important;
+  color: var(--app-text-muted) !important;
 
-.login-form :deep(.el-button.is-circle:hover) {
-  background: rgba(53, 109, 255, 0.12);
-  border-color: rgba(53, 109, 255, 0.2);
-  color: var(--app-accent-strong);
+  &:hover,
+  &:focus-visible,
+  &:active {
+    border-color: rgba(53, 109, 255, 0.2) !important;
+    color: var(--app-accent-strong) !important;
+  }
 }
 
 .login-code {
