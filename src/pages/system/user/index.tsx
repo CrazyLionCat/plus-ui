@@ -9,7 +9,6 @@ import {
   UserSwitchOutlined
 } from '@ant-design/icons';
 import { PageContainer, ProTable, type ActionType, type ProColumns } from '@ant-design/pro-components';
-import { history } from '@umijs/max';
 import { useBoolean } from 'ahooks';
 import { Button, Form, Input, message, Modal, Popconfirm, Switch } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,13 +34,14 @@ import TreePanel from '@/components/common/TreePanel';
 import { useDateRangeQuery } from '@/hooks/useDateRangeQuery';
 import { useDict } from '@/hooks/useDict';
 import { useTableExport } from '@/hooks/useTableExport';
-import { useTableSelection } from '@/hooks/useTableSelection';
 import { useTableScroll } from '@/hooks/useTableScroll';
+import { useTableSelection } from '@/hooks/useTableSelection';
 import { useUserStore } from '@/stores/userStore';
 import { dictOptions } from '@/utils/dict';
 import { confirmAction } from '@/utils/modal';
 import { hasPermi } from '@/utils/permission';
 import { filterTree, toPageQuery, toTableData } from '@/utils/ruoyi';
+import { RoleAssignment } from './authRole';
 import UserDetailDrawer from './components/UserDetailDrawer';
 import UserFormModal from './components/UserFormModal';
 import UserImportModal from './components/UserImportModal';
@@ -68,7 +68,6 @@ function toTreeSelectData(depts: DeptTreeVO[]): TreeSelectNode[] {
   }));
 }
 
-
 export default function SystemUserPage() {
   const actionRef = useRef<ActionType | undefined>(undefined);
   const { tableScroll } = useTableScroll(1220);
@@ -85,6 +84,7 @@ export default function SystemUserPage() {
     clearSelection
   } = useTableSelection<UserVO>(row => row.userId);
   const [modalOpen, { setTrue: openModal, setFalse: closeModal }] = useBoolean(false);
+  const [roleUser, setRoleUser] = useState<string>();
   const [modalTitle, setModalTitle] = useState('');
   const [postOptions, setPostOptions] = useState<PostVO[]>([]);
   const [roleOptions, setRoleOptions] = useState<RoleVO[]>([]);
@@ -327,7 +327,7 @@ export default function SystemUserPage() {
                 key: 'authRole',
                 label: '分配角色',
                 icon: <UserSwitchOutlined />,
-                onClick: () => history.push(`/system/user-auth/role/${row.userId}`)
+                onClick: () => setRoleUser(String(row.userId))
               }
             ]}
           />
@@ -419,6 +419,17 @@ export default function SystemUserPage() {
         </main>
       </div>
 
+      {roleUser && (
+        <RoleAssignment
+          dialog
+          key={roleUser}
+          userId={roleUser}
+          onClose={saved => {
+            setRoleUser(undefined);
+            if (saved) actionRef.current?.reload();
+          }}
+        />
+      )}
       <UserFormModal
         open={modalOpen}
         title={modalTitle}
