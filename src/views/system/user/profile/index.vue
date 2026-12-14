@@ -54,17 +54,18 @@
                   头像加载失败，重试
                 </el-button>
               </div>
-              <div class="group-heading">基本信息</div>
+              <div class="group-heading flex items-center justify-between">
+                基本信息
+                <el-button data-action="edit" link type="primary" @click="editOpen = true">编辑资料</el-button>
+              </div>
               <div class="personal-grid">
                 <div class="info-row">
                   <span class="info-label">用户昵称</span>
                   <span class="info-value">{{ state.user.nickName || '未填写' }}</span>
-                  <el-button data-action="edit" link type="primary" @click="openEdit('nickName')">修改</el-button>
                 </div>
                 <div class="info-row">
                   <span class="info-label">性别</span>
                   <span class="info-value">{{ genderLabel }}</span>
-                  <el-button data-action="edit" link type="primary" @click="openEdit('gender')">修改</el-button>
                 </div>
               </div>
               <div class="group-heading">账号信息</div>
@@ -110,52 +111,17 @@
                 <span class="info-value">用于账号登录和身份验证</span>
                 <el-button data-action="edit" link type="primary" @click="passwordOpen = true">修改密码</el-button>
               </div>
-              <div class="group-heading">安全信息</div>
+              <div class="group-heading flex items-center justify-between">
+                联系方式
+                <el-button data-action="edit" link type="primary" @click="editOpen = true">编辑资料</el-button>
+              </div>
               <div class="info-row">
                 <span class="info-label">手机号码</span>
                 <span class="info-value">{{ maskedPhone }}</span>
-                <div class="info-actions">
-                  <el-button
-                    :data-action="state.user.phoneNumber ? 'edit' : 'warn'"
-                    link
-                    type="primary"
-                    @click="openEdit('phoneNumber')"
-                  >
-                    {{ state.user.phoneNumber ? '修改' : '绑定' }}
-                  </el-button>
-                  <el-button
-                    data-action="danger"
-                    v-if="state.user.phoneNumber"
-                    link
-                    type="danger"
-                    @click="openEdit('phoneNumber', true)"
-                  >
-                    解绑
-                  </el-button>
-                </div>
               </div>
               <div class="info-row">
                 <span class="info-label">电子邮箱</span>
                 <span class="info-value">{{ maskedEmail }}</span>
-                <div class="info-actions">
-                  <el-button
-                    :data-action="state.user.email ? 'edit' : 'warn'"
-                    link
-                    type="primary"
-                    @click="openEdit('email')"
-                  >
-                    {{ state.user.email ? '修改' : '绑定' }}
-                  </el-button>
-                  <el-button
-                    data-action="danger"
-                    v-if="state.user.email"
-                    link
-                    type="danger"
-                    @click="openEdit('email', true)"
-                  >
-                    解绑
-                  </el-button>
-                </div>
               </div>
             </template>
             <template v-else-if="activeSection === 'applications'">
@@ -210,14 +176,7 @@
         </keep-alive>
       </main>
     </div>
-    <profile-edit-dialog
-      v-model="editOpen"
-      :field="editField"
-      :user="state.user"
-      :unbind="unbindContact"
-      @saved="getUser"
-      @refreshed="applyProfile"
-    />
+    <profile-edit-dialog v-model="editOpen" :user="state.user" @saved="getUser" />
     <reset-pwd v-model="passwordOpen" />
   </div>
 </template>
@@ -269,9 +228,7 @@ const avatarLoading = ref(false);
 const socialError = ref(cache.session.get('profileSocialError') || '');
 cache.session.remove('profileSocialError');
 const editOpen = ref(false);
-const unbindContact = ref(false);
 const passwordOpen = ref(false);
-const editField = ref<'nickName' | 'gender' | 'phoneNumber' | 'email'>('nickName');
 const state = reactive<{
   user: Partial<UserVO>;
   roleGroup: string;
@@ -301,11 +258,6 @@ const maskedEmail = computed(() => {
   const at = value.indexOf('@');
   return at > 0 ? `${value.slice(0, Math.min(2, at))}***${value.slice(at)}` : '****';
 });
-const openEdit = (field: typeof editField.value, unbind = false) => {
-  editField.value = field;
-  unbindContact.value = unbind;
-  editOpen.value = true;
-};
 let profileRequestVersion = 0;
 const applyProfile = (data: UserInfoVO) => {
   const version = ++profileRequestVersion;
@@ -580,15 +532,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--el-text-color-primary);
-}
-.info-actions {
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 12px;
-}
-.info-actions :deep(.el-button + .el-button) {
-  margin-left: 0;
 }
 .personal-grid {
   display: grid;
