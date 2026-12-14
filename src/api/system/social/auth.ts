@@ -9,7 +9,7 @@ export function authRouterUrl(source: string) {
   });
 }
 
-export function authUnlock(authId: string) {
+export function authUnlock(authId: string | number) {
   return request<R>({
     url: `/auth/unlock/${authId}`,
     method: 'delete'
@@ -18,7 +18,11 @@ export function authUnlock(authId: string) {
 
 export function getAuthList() {
   return request<R<SocialAuthVO[]>>({
-    url: '/system/social/list',
+    url: '/system/user/profile/social',
     method: 'get'
   });
+}
+
+export function getAuthPlatforms() {
+  return request<R<string[]>>({ url: '/auth/social/binding', method: 'get' });
 }

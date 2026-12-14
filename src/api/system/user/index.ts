@@ -94,6 +94,7 @@ export function updateUserProfile(data: UserProfileForm) {
   return request<R>({
     url: '/system/user/profile',
     method: 'put',
+    headers: { isEncrypt: true, repeatSubmit: false },
     data
   });
 }

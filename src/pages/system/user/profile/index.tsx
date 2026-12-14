@@ -1,18 +1,33 @@
-import { DeleteOutlined, RotateLeftOutlined, RotateRightOutlined, UploadOutlined } from '@ant-design/icons';
-import { PageContainer, ProDescriptions, ProTable, type ProColumns } from '@ant-design/pro-components';
+import './profile.less';
+import {
+  DeleteOutlined,
+  RotateLeftOutlined,
+  RotateRightOutlined,
+  CameraOutlined,
+  UserOutlined,
+  LockOutlined,
+  LinkOutlined,
+  DesktopOutlined,
+  HistoryOutlined,
+  FileTextOutlined
+} from '@ant-design/icons';
+import { PageContainer, ProTable, type ProColumns } from '@ant-design/pro-components';
+import { history, useSearchParams } from '@umijs/max';
+import { useRequest } from 'ahooks';
 import {
   Avatar,
   Button,
   Card,
-  Col,
+  Skeleton,
+  Result,
   Form,
   Image,
   Input,
   message,
   Modal,
+  Progress,
   Popconfirm,
   Radio,
-  Row,
   Slider,
   Space,
   Tabs,
@@ -24,9 +39,10 @@ import CropperModule, { type Area, type CropperProps, type Point } from 'react-e
 import type { OnlineVO } from '@/api/monitor/online/types';
 import type { SocialAuthVO } from '@/api/system/social/types';
 import type { UserInfoVO, UserProfileForm } from '@/api/system/user/types';
+import { logout } from '@/api/login';
 import { delOnline, getOnline } from '@/api/monitor/online';
 import { uploadOss } from '@/api/system/oss';
-import { authRouterUrl, authUnlock, getAuthList } from '@/api/system/social/auth';
+import { authRouterUrl, authUnlock, getAuthPlatforms, getAuthList } from '@/api/system/social/auth';
 import { getUserProfile, updateUserProfile, updateUserPwd } from '@/api/system/user';
 import giteeIcon from '@/assets/icons/svg/gitee.svg';
 import githubIcon from '@/assets/icons/svg/github.svg';
@@ -34,12 +50,18 @@ import maxkeyIcon from '@/assets/icons/svg/maxkey.svg';
 import topiamIcon from '@/assets/icons/svg/topiam.svg';
 import wechatIcon from '@/assets/icons/svg/wechat.svg';
 import defaultAvatar from '@/assets/images/profile.jpg';
+import DeviceValue from '@/components/common/DeviceValue';
 import DictTag from '@/components/common/DictTag';
 import { useDict } from '@/hooks/useDict';
 import { useLoading } from '@/hooks/useLoading';
 import { usePermissionStore } from '@/stores/permissionStore';
+import { useTagsViewStore } from '@/stores/tagsViewStore';
+import { useUserStore } from '@/stores/userStore';
+import { getToken, removeToken } from '@/utils/auth';
 import { dictOptions } from '@/utils/dict';
+import { closePush } from '@/utils/push';
 import { getUploadErrorMessage, validateUploadFile } from '@/utils/upload';
+import AccountLog from './AccountLog';
 
 // react-easy-crop 6.2.x 的 CommonJS 类型声明遗漏了默认导出，运行时仍为默认组件。
 type CropperComponentProps = Partial<CropperProps> & Pick<CropperProps, 'crop' | 'onCropChange'>;
@@ -57,7 +79,7 @@ const avatarOutputSize = 200;
 const initialAvatarCrop: Point = { x: 0, y: 0 };
 
 function socialProvider(source?: string) {
-  return socialProviders.find(item => item.source === source);
+  return socialProviders.find(item => item.source === source?.toLowerCase());
 }
 
 function socialLabel(source?: string) {
@@ -142,8 +164,23 @@ export default function Profile() {
   const reloadMenus = usePermissionStore(state => state.reloadMenus);
   const dicts = useDict('sys_user_gender', 'sys_device_type');
   const [profile, setProfile] = useState<UserInfoVO>();
-  const [devices, setDevices] = useState<OnlineVO[]>([]);
-  const [auths, setAuths] = useState<SocialAuthVO[]>([]);
+  const [params] = useSearchParams();
+  const [progress, setProgress] = useState(0);
+  const [section, setSection] = useState(
+    params.get('section') === 'applications' || params.get('tab') === 'social' ? 'applications' : 'profile'
+  );
+  const [editOpen, setEditOpen] = useState(false);
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const { loading: saving, withLoading: save } = useLoading();
+  const online = useRequest(getOnline, { ready: section === 'devices' });
+  const socials = useRequest(getAuthList, { ready: section === 'applications' });
+  const providers = useRequest(getAuthPlatforms, { ready: section === 'applications' });
+  const devices = normalizeOnlineDevices(online.data?.data);
+  const auths = socials.data?.data || [];
+  const platforms = providers.data?.data || [];
+  const configured = (source?: string) => platforms.find(item => item.toLowerCase() === source?.toLowerCase());
+  const available = platforms.filter(source => !auths.some(row => configured(row.source) === source));
   const { loading, withLoading } = useLoading();
   const { loading: avatarUploading, withLoading: withAvatarUploading } = useLoading();
   const [avatarCropOpen, setAvatarCropOpen] = useState(false);
@@ -162,13 +199,15 @@ export default function Profile() {
 
   const loadProfile = useCallback(async () => {
     await withLoading(async () => {
-      const [profileRes, authRes, onlineRes] = await Promise.all([getUserProfile(), getAuthList(), getOnline()]);
-      setProfile(profileRes.data);
-      setAuths(authRes.data || []);
-      setDevices(normalizeOnlineDevices(onlineRes.data));
-      userForm.setFieldsValue(profileRes.data.user || {});
+      setFailed(false);
+      try {
+        const profileRes = await getUserProfile();
+        setProfile(profileRes.data);
+      } catch {
+        setFailed(true);
+      }
     });
-  }, [userForm, withLoading]);
+  }, [withLoading]);
 
   useEffect(() => {
     loadProfile();
@@ -177,12 +216,13 @@ export default function Profile() {
   const submitUserInfo = async () => {
     const values = await userForm.validateFields();
     const profileForm: UserProfileForm = {
-      nickName: values.nickName,
+      nickName: values.nickName?.trim(),
       phoneNumber: values.phoneNumber,
       email: values.email,
       gender: values.gender
     };
     await updateUserProfile(profileForm);
+    setEditOpen(false);
     message.success('修改成功');
     await reloadMenus();
     await loadProfile();
@@ -191,6 +231,7 @@ export default function Profile() {
   const submitPwd = async () => {
     const values = await pwdForm.validateFields();
     await updateUserPwd(values.oldPassword, values.newPassword);
+    setPasswordOpen(false);
     message.success('修改成功');
     pwdForm.resetFields();
   };
@@ -244,11 +285,17 @@ export default function Profile() {
     formData.append('file', blob, `${avatarUploadFileName(avatarFileName)}.png`);
     await withAvatarUploading(async () => {
       try {
-        const res = await uploadOss(formData);
+        setProgress(0);
+        const res = await uploadOss(formData, setProgress);
         if (!res.data.ossId) {
           throw new Error('头像上传失败');
         }
-        await updateUserProfile({ avatar: res.data.ossId });
+        try {
+          await updateUserProfile({ avatar: res.data.ossId });
+        } catch (error) {
+          const current = await getUserProfile();
+          if (String(current.data.user?.avatar) !== String(res.data.ossId)) throw error;
+        }
         message.success('修改成功');
         closeAvatarCrop();
         await reloadMenus();
@@ -260,17 +307,28 @@ export default function Profile() {
   };
 
   const deleteDevice = async (row: OnlineVO) => {
+    if (row.tokenId === getToken()) {
+      try {
+        await logout();
+      } finally {
+        closePush();
+        removeToken();
+        useUserStore.getState().clearUserInfo();
+        usePermissionStore.getState().clearMenus();
+        useTagsViewStore.getState().resetTags();
+        history.replace('/login');
+      }
+      return;
+    }
     await delOnline(row.tokenId);
     message.success('删除成功');
-    const res = await getOnline();
-    setDevices(normalizeOnlineDevices(res.data));
+    online.refresh();
   };
 
   const unlockAuth = async (row: SocialAuthVO) => {
     await authUnlock(row.id);
     message.success('解绑成功');
-    const res = await getAuthList();
-    setAuths(res.data || []);
+    socials.refresh();
   };
 
   const bindAuth = async (source: string) => {
@@ -287,17 +345,22 @@ export default function Profile() {
     },
     { title: '主机', dataIndex: 'ipaddr', ellipsis: true },
     { title: '登录地点', dataIndex: 'loginLocation', ellipsis: true },
-    { title: '操作系统', dataIndex: 'os', ellipsis: true },
-    { title: '浏览器', dataIndex: 'browser', ellipsis: true },
+    { title: '操作系统', dataIndex: 'os', render: (_, row) => <DeviceValue value={row.os} /> },
+    { title: '浏览器', dataIndex: 'browser', render: (_, row) => <DeviceValue browser value={row.browser} /> },
     { title: '登录时间', dataIndex: 'loginTime', valueType: 'dateTime', width: 170 },
     {
       title: '操作',
       valueType: 'option',
-      width: 80,
+      width: 125,
       fixed: 'right',
       render: (_, row) => (
-        <Popconfirm title="删除设备后，在该设备登录需要重新进行验证" onConfirm={() => deleteDevice(row)}>
-          <Button type="link" danger size="small" icon={<DeleteOutlined />} />
+        <Popconfirm
+          title={row.tokenId === getToken() ? '确认退出当前设备？' : '确认强制下线此设备？'}
+          onConfirm={() => deleteDevice(row)}
+        >
+          <Button type="link" danger size="small">
+            {row.tokenId === getToken() ? '退出当前设备' : '强制下线'}
+          </Button>
         </Popconfirm>
       )
     }
@@ -311,195 +374,278 @@ export default function Profile() {
       width: 100,
       render: (_, row) => <Image width={44} height={44} src={row.avatar || defaultAvatar} />
     },
-    { title: '系统账号', dataIndex: 'userName', ellipsis: true },
+    { title: '第三方账号', dataIndex: 'userName', ellipsis: true },
     { title: '绑定时间', dataIndex: 'createTime', valueType: 'dateTime', width: 170 },
     {
       title: '操作',
       valueType: 'option',
-      width: 80,
+      width: 128,
       fixed: 'right',
       render: (_, row) => (
-        <Popconfirm title={`您确定要解除"${socialLabel(row.source)}"的账号绑定吗？`} onConfirm={() => unlockAuth(row)}>
-          <Button type="link" danger size="small" icon={<DeleteOutlined />} />
-        </Popconfirm>
+        <Space>
+          {configured(row.source) && (
+            <Popconfirm
+              title="更换后原账号将不能用于登录，是否继续？"
+              onConfirm={() => bindAuth(configured(row.source)!)}
+            >
+              <Button type="link" size="small">
+                更换
+              </Button>
+            </Popconfirm>
+          )}
+          <Popconfirm
+            title={`您确定要解除"${socialLabel(row.source)}"的账号绑定吗？`}
+            onConfirm={() => unlockAuth(row)}
+          >
+            <Button type="link" danger size="small" icon={<DeleteOutlined />} />
+          </Popconfirm>
+        </Space>
       )
     }
   ];
 
+  const phone = user.phoneNumber;
+  const email = user.email;
+  const at = email?.indexOf('@') ?? -1;
+  const row = (label: string, value: React.ReactNode, full = false) => (
+    <div className={full ? 'profile-line full' : 'profile-line'}>
+      <span>{label}</span>
+      <div>{value}</div>
+    </div>
+  );
+  const edit = (
+    <Button
+      type="link"
+      onClick={() => {
+        userForm.resetFields();
+        userForm.setFieldsValue(user);
+        setEditOpen(true);
+      }}
+    >
+      编辑资料
+    </Button>
+  );
+  const details = (
+    <div className="profile-details">
+      <div className="profile-avatar">
+        <Upload {...uploadProps}>
+          <button type="button" aria-label="修改头像">
+            <Avatar size={128} src={user.avatarUrl || defaultAvatar} />
+            <CameraOutlined />
+          </button>
+        </Upload>
+        <h3>{user.nickName || user.userName || '用户'}</h3>
+      </div>
+      <h4>基本信息{edit}</h4>
+      <div className="profile-grid">
+        {row('用户昵称', user.nickName || '未填写')}
+        {row('性别', genderOptions.find(option => String(option.value) === String(user.gender))?.label || '未填写')}
+      </div>
+      <h4>账号信息</h4>
+      <div className="profile-grid">
+        {row('账号名', user.userName || '-')}
+        {row('用户 ID', user.userId ?? '-')}
+        {row('所属部门', user.deptName || '未分配')}
+        {row('所属岗位', profile?.postGroup || '未分配')}
+        {row('所属角色', profile?.roleGroup || '未分配', true)}
+        {row('最后登录 IP', user.loginIp || '-')}
+        {row('最后登录时间', user.loginDate || '-')}
+        {row('创建时间', user.createTime || '-', true)}
+      </div>
+    </div>
+  );
+  const security = (
+    <div className="profile-details">
+      <h4>登录方式</h4>
+      <div className="profile-line">
+        <span>登录密码</span>
+        <div>用于账号登录和身份验证</div>
+        <Button
+          type="link"
+          onClick={() => {
+            pwdForm.resetFields();
+            setPasswordOpen(true);
+          }}
+        >
+          修改密码
+        </Button>
+      </div>
+      <h4>联系方式{edit}</h4>
+      {row('手机号码', !phone ? '未绑定' : phone.length > 7 ? phone.slice(0, 3) + '****' + phone.slice(-4) : '****')}
+      {row('电子邮箱', !email ? '未绑定' : at > 0 ? email.slice(0, Math.min(2, at)) + '***' + email.slice(at) : '****')}
+    </div>
+  );
+  const settings = (body: React.ReactNode) =>
+    failed ? (
+      <Result
+        status="error"
+        title="个人资料加载失败"
+        extra={
+          <Button loading={loading} onClick={loadProfile}>
+            重试
+          </Button>
+        }
+      />
+    ) : !profile ? (
+      <Skeleton active paragraph={{ rows: 8 }} />
+    ) : (
+      body
+    );
   return (
-    <PageContainer title="个人中心" loading={loading}>
-      <Row gutter={16}>
-        <Col xs={24} lg={7}>
-          <Card title="个人信息">
-            <Space orientation="vertical" size={18} style={{ width: '100%' }}>
-              <div style={{ textAlign: 'center' }}>
-                <Avatar size={112} src={user.avatarUrl || defaultAvatar} />
-                <div style={{ marginTop: 12 }}>
-                  <Upload {...uploadProps}>
-                    <Button icon={<UploadOutlined />} loading={avatarUploading}>
-                      上传头像
-                    </Button>
-                  </Upload>
-                </div>
-              </div>
-              <ProDescriptions
-                column={1}
-                dataSource={{
-                  ...user,
-                  deptPost: user.deptName ? `${user.deptName} / ${profile?.postGroup || '-'}` : '-',
-                  roleGroup: profile?.roleGroup || '-'
-                }}
-                columns={[
-                  { title: '用户名称', dataIndex: 'userName' },
-                  { title: '手机号码', dataIndex: 'phoneNumber' },
-                  { title: '用户邮箱', dataIndex: 'email' },
-                  { title: '所属部门', dataIndex: 'deptPost' },
-                  { title: '所属角色', dataIndex: 'roleGroup' },
-                  { title: '创建日期', dataIndex: 'createTime' }
-                ]}
-              />
-            </Space>
-          </Card>
-        </Col>
-        <Col xs={24} lg={17}>
-          <Card title="个人设置">
-            <Tabs
-              items={[
-                {
-                  key: 'userinfo',
-                  label: '基本资料',
-                  children: (
-                    <Form form={userForm} layout="vertical" style={{ maxWidth: 560 }}>
-                      <Form.Item
-                        name="nickName"
-                        label="用户昵称"
-                        rules={[{ required: true, message: '用户昵称不能为空' }]}
+    <PageContainer title={false}>
+      <Card className="profile-shell" styles={{ body: { padding: 0 } }}>
+        <Tabs
+          activeKey={section}
+          onChange={setSection}
+          tabBarGutter={28}
+          items={[
+            { key: 'profile', icon: <UserOutlined />, label: '个人资料', children: settings(details) },
+            { key: 'security', icon: <LockOutlined />, label: '账号安全', children: settings(security) },
+            {
+              key: 'applications',
+              icon: <LinkOutlined />,
+              label: '授权应用',
+              children: (
+                <Space orientation="vertical" size={16} style={{ width: '100%' }}>
+                  <ProTable<SocialAuthVO>
+                    loading={socials.loading}
+                    rowKey="id"
+                    columns={authColumns}
+                    scroll={{ x: 900 }}
+                    options={false}
+                    dataSource={auths}
+                    search={false}
+                    pagination={false}
+                  />
+                  <Space wrap>
+                    {providers.error || socials.error ? (
+                      <Button
+                        onClick={() => {
+                          providers.refresh();
+                          socials.refresh();
+                        }}
                       >
-                        <Input maxLength={30} />
-                      </Form.Item>
-                      <Form.Item
-                        name="phoneNumber"
-                        label="手机号码"
-                        rules={[
-                          { required: true, message: '手机号码不能为空' },
-                          { pattern: /^1[3456789][0-9]\d{8}$/, message: '请输入正确的手机号码' }
-                        ]}
-                      >
-                        <Input maxLength={11} />
-                      </Form.Item>
-                      <Form.Item
-                        name="email"
-                        label="邮箱"
-                        rules={[{ required: true, type: 'email', message: '请输入正确的邮箱地址' }]}
-                      >
-                        <Input maxLength={50} />
-                      </Form.Item>
-                      <Form.Item name="gender" label="性别">
-                        <Radio.Group options={genderOptions} />
-                      </Form.Item>
-                      <Form.Item>
-                        <Button type="primary" onClick={submitUserInfo}>
-                          保存
+                        重新加载绑定信息
+                      </Button>
+                    ) : (
+                      available.map(source => (
+                        <Button
+                          key={source}
+                          disabled={socials.loading}
+                          icon={socialIcon(source)}
+                          onClick={() => bindAuth(source)}
+                        >
+                          {socialLabel(source)}
                         </Button>
-                      </Form.Item>
-                    </Form>
-                  )
-                },
-                {
-                  key: 'resetPwd',
-                  label: '修改密码',
-                  children: (
-                    <Form form={pwdForm} layout="vertical" style={{ maxWidth: 560 }}>
-                      <Form.Item
-                        name="oldPassword"
-                        label="旧密码"
-                        rules={[{ required: true, message: '旧密码不能为空' }]}
-                      >
-                        <Input.Password placeholder="请输入旧密码" />
-                      </Form.Item>
-                      <Form.Item
-                        name="newPassword"
-                        label="新密码"
-                        rules={[
-                          { required: true, message: '新密码不能为空' },
-                          { min: 6, max: 20, message: '长度在 6 到 20 个字符' },
-                          { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |' }
-                        ]}
-                      >
-                        <Input.Password placeholder="请输入新密码" />
-                      </Form.Item>
-                      <Form.Item
-                        name="confirmPassword"
-                        label="确认密码"
-                        dependencies={['newPassword']}
-                        rules={[
-                          { required: true, message: '确认密码不能为空' },
-                          ({ getFieldValue }) => ({
-                            validator(_, value) {
-                              if (!value || getFieldValue('newPassword') === value) return Promise.resolve();
-                              return Promise.reject(new Error('两次输入的密码不一致'));
-                            }
-                          })
-                        ]}
-                      >
-                        <Input.Password placeholder="请确认新密码" />
-                      </Form.Item>
-                      <Form.Item>
-                        <Button type="primary" onClick={submitPwd}>
-                          保存
-                        </Button>
-                      </Form.Item>
-                    </Form>
-                  )
-                },
-                {
-                  key: 'thirdParty',
-                  label: '第三方应用',
-                  children: (
-                    <Space orientation="vertical" size={16} style={{ width: '100%' }}>
-                      <ProTable<SocialAuthVO>
-                        rowKey="id"
-                        columns={authColumns}
-                        scroll={{ x: 900 }}
-                        options={false}
-                        dataSource={auths}
-                        search={false}
-                        pagination={false}
-                      />
-                      <Space wrap>
-                        {socialProviders.map(item => (
-                          <Button
-                            key={item.source}
-                            icon={<img className="social-provider-icon" src={item.icon} alt="" />}
-                            onClick={() => bindAuth(item.source)}
-                          >
-                            {item.label}
-                          </Button>
-                        ))}
-                      </Space>
-                    </Space>
-                  )
-                },
-                {
-                  key: 'onlineDevice',
-                  label: '在线设备',
-                  children: (
-                    <ProTable<OnlineVO>
-                      rowKey="tokenId"
-                      columns={deviceColumns}
-                      scroll={{ x: 1000 }}
-                      options={false}
-                      dataSource={devices}
-                      search={false}
-                      pagination={false}
-                    />
-                  )
+                      ))
+                    )}
+                  </Space>
+                </Space>
+              )
+            },
+            {
+              key: 'devices',
+              icon: <DesktopOutlined />,
+              label: '登录设备',
+              children: online.error ? (
+                <Result
+                  status="error"
+                  title="设备列表加载失败"
+                  extra={<Button onClick={online.refresh}>重试</Button>}
+                />
+              ) : (
+                <ProTable<OnlineVO>
+                  loading={online.loading}
+                  rowKey="tokenId"
+                  columns={deviceColumns}
+                  scroll={{ x: 1000 }}
+                  options={false}
+                  dataSource={devices}
+                  search={false}
+                  pagination={false}
+                />
+              )
+            },
+            { key: 'history', icon: <HistoryOutlined />, label: '登录历史', children: <AccountLog login /> },
+            { key: 'activity', icon: <FileTextOutlined />, label: '账号动态', children: <AccountLog /> }
+          ]}
+        />
+      </Card>
+      <Modal
+        forceRender
+        title="编辑资料"
+        open={editOpen}
+        confirmLoading={saving}
+        onOk={() => save(submitUserInfo)}
+        onCancel={() => setEditOpen(false)}
+      >
+        {' '}
+        <Form form={userForm} layout="vertical" style={{ maxWidth: 560 }}>
+          <Form.Item
+            name="nickName"
+            label="用户昵称"
+            rules={[{ required: true, whitespace: true, message: '用户昵称不能为空' }]}
+          >
+            <Input maxLength={30} />
+          </Form.Item>
+          <Form.Item
+            name="phoneNumber"
+            label="手机号码"
+            rules={[{ pattern: /^1[3456789][0-9]\d{8}$/, message: '请输入正确的手机号码' }]}
+          >
+            <Input maxLength={11} />
+          </Form.Item>
+          <Form.Item name="email" label="邮箱" rules={[{ type: 'email', message: '请输入正确的邮箱地址' }]}>
+            <Input maxLength={50} />
+          </Form.Item>
+          <Form.Item name="gender" label="性别">
+            <Radio.Group options={genderOptions} />
+          </Form.Item>
+        </Form>
+      </Modal>
+      <Modal
+        forceRender
+        title="修改密码"
+        open={passwordOpen}
+        confirmLoading={saving}
+        onOk={() => save(submitPwd)}
+        onCancel={() => setPasswordOpen(false)}
+      >
+        {' '}
+        <Form form={pwdForm} layout="vertical" style={{ maxWidth: 560 }}>
+          <Form.Item name="oldPassword" label="旧密码" rules={[{ required: true, message: '旧密码不能为空' }]}>
+            <Input.Password placeholder="请输入旧密码" />
+          </Form.Item>
+          <Form.Item
+            name="newPassword"
+            label="新密码"
+            rules={[
+              { required: true, message: '新密码不能为空' },
+              { min: 6, max: 20, message: '长度在 6 到 20 个字符' },
+              { pattern: /^[^<>"'|\\]+$/, message: '不能包含非法字符：< > " \' \\ |' }
+            ]}
+          >
+            <Input.Password placeholder="请输入新密码" />
+          </Form.Item>
+          <Form.Item
+            name="confirmPassword"
+            label="确认密码"
+            dependencies={['newPassword']}
+            rules={[
+              { required: true, message: '确认密码不能为空' },
+              ({ getFieldValue }) => ({
+                validator(_, value) {
+                  if (!value || getFieldValue('newPassword') === value) return Promise.resolve();
+                  return Promise.reject(new Error('两次输入的密码不一致'));
                 }
-              ]}
-            />
-          </Card>
-        </Col>
-      </Row>
+              })
+            ]}
+          >
+            <Input.Password placeholder="请确认新密码" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
       <Modal
         title="裁剪头像"
         open={avatarCropOpen}
@@ -509,6 +655,7 @@ export default function Profile() {
         onCancel={closeAvatarCrop}
         destroyOnHidden
       >
+        {avatarUploading && <Progress percent={progress} />}
         {avatarCropUrl && (
           <div className="avatar-cropper-react">
             <div style={{ position: 'relative', height: 360, width: '100%', background: '#111', borderRadius: 6 }}>

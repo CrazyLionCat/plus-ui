@@ -1,4 +1,4 @@
-﻿import type { PageResult, R } from '@/api/types';
+﻿import type { PageQuery, PageResult, R } from '@/api/types';
 import request from '@/api/request';
 import type { LoginInfoQuery, LoginInfoVO } from './types';
 
@@ -33,4 +33,8 @@ export function cleanLoginInfo() {
     url: '/monitor/loginInfo/clean',
     method: 'delete'
   });
+}
+
+export function listMyLoginInfo(params: PageQuery) {
+  return request<R<PageResult<LoginInfoVO>>>({ url: '/monitor/loginInfo', method: 'get', params });
 }

@@ -1,4 +1,4 @@
-﻿import type { PageResult, R } from '@/api/types';
+﻿import type { PageQuery, PageResult, R } from '@/api/types';
 import request from '@/api/request';
 import type { OperLogQuery, OperLogVO } from './types';
 
@@ -26,4 +26,8 @@ export function cleanOperlog() {
     url: '/monitor/operlog/clean',
     method: 'delete'
   });
+}
+
+export function listMyOperLog(params: PageQuery) {
+  return request<R<PageResult<OperLogVO>>>({ url: '/monitor/operlog', method: 'get', params });
 }

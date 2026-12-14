@@ -1,0 +1,106 @@
+.profile-shell {
+  overflow: hidden;
+  .ant-card-body > .ant-tabs {
+    height: calc(100dvh - 160px);
+    min-height: 420px;
+  }
+  .ant-card-body > .ant-tabs > .ant-tabs-nav {
+    padding-inline: 28px;
+    margin: 0;
+  }
+  .ant-tabs-tab {
+    min-height: 56px;
+  }
+  .ant-tabs-content-holder {
+    overflow: auto;
+    padding: 16px 30px 24px;
+  }
+  .profile-details {
+    max-width: 784px;
+    padding: 12px;
+  }
+  .profile-avatar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    button {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      position: relative;
+    }
+    .anticon {
+      position: absolute;
+      bottom: 4px;
+      right: 6px;
+      border-radius: 50%;
+      padding: 8px;
+      background: var(--ant-color-primary, #1677ff);
+      color: white;
+    }
+    h3 {
+      font-size: 17px;
+      margin: 0;
+    }
+  }
+  h4,
+  .profile-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.2));
+  }
+  h4 {
+    margin: 24px 0 0;
+    min-height: 40px;
+    font-size: 14px;
+  }
+  h4:first-child {
+    margin-top: 0;
+  }
+  .ant-btn-link {
+    padding-inline: 0;
+  }
+  .profile-line {
+    min-height: 60px;
+    gap: 12px;
+    > span {
+      flex: 0 0 110px;
+      color: var(--app-text-muted-react);
+    }
+    > div {
+      flex: 1;
+      overflow-wrap: anywhere;
+      min-width: 0;
+    }
+  }
+  .profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 32px;
+    .full {
+      grid-column: 1/-1;
+    }
+    .profile-line > span {
+      flex-basis: 84px;
+    }
+  }
+  @media (max-width: 768px) {
+    .profile-grid {
+      grid-template-columns: 1fr;
+    }
+    .profile-details {
+      padding: 0;
+    }
+    .ant-tabs-content-holder {
+      padding: 16px 18px;
+    }
+    .profile-line > span {
+      flex-basis: 76px;
+    }
+    .ant-card-body > .ant-tabs > .ant-tabs-nav {
+      padding-inline: 18px;
+    }
+  }
+}

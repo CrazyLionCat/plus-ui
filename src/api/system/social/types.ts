@@ -1,5 +1,7 @@
 export interface SocialAuthVO {
-  id: string;
+  id: string | number;
+  nickName?: string;
+  email?: string;
   source?: string;
   avatar?: string;
   userName?: string;

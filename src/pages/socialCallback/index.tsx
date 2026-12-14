@@ -16,9 +16,10 @@ export default function SocialCallback() {
   const source = params.get('source') || '';
 
   useEffect(() => {
+    const binding = !!getToken();
     const finish = () => {
       window.setTimeout(() => {
-        history.replace('/index');
+        history.replace(binding ? '/user/profile?section=applications' : '/index');
       }, 1200);
     };
 
@@ -35,7 +36,7 @@ export default function SocialCallback() {
         grantType: 'social'
       };
 
-      const res = getToken() ? await callback(data) : await login(data);
+      const res = binding ? await callback(data) : await login(data);
       if (res.data?.access_token) {
         setToken(res.data.access_token);
         resetTags();

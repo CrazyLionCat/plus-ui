@@ -21,9 +21,14 @@ export function listByIds(ossId: string | number) {
   return listOssByIds(ossId);
 }
 
-export function uploadOss(data: FormData) {
+export function uploadOss(data: FormData, progress?: (percent: number) => void) {
   return request<R<OssUploadResult>>({
     url: '/resource/oss/upload',
+    onUploadProgress: progress
+      ? ({ loaded, total }) => {
+          if (total) progress(Math.round((loaded / total) * 100));
+        }
+      : undefined,
     method: 'post',
     data
   });
