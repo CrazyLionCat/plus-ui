@@ -114,7 +114,7 @@
             v-for="column in statusColumns"
             :key="column.columnName"
             :label="columnLabel(column)"
-            :value="column.javaField"
+            :value="column.columnName"
           />
         </el-select>
       </el-form-item>
@@ -133,7 +133,7 @@
               v-for="column in columns"
               :key="column.columnName"
               :label="columnLabel(column)"
-              :value="column.javaField"
+              :value="column.columnName"
             ></el-option>
           </el-select>
         </el-form-item>
@@ -149,7 +149,7 @@
               v-for="column in columns"
               :key="column.columnName"
               :label="columnLabel(column)"
-              :value="column.javaField"
+              :value="column.columnName"
             ></el-option>
           </el-select>
         </el-form-item>
@@ -165,7 +165,7 @@
               v-for="column in columns"
               :key="column.columnName"
               :label="columnLabel(column)"
-              :value="column.javaField"
+              :value="column.columnName"
             ></el-option>
           </el-select>
         </el-form-item>
@@ -193,7 +193,7 @@
               v-for="column in columns"
               :key="column.columnName"
               :label="columnLabel(column)"
-              :value="column.javaField"
+              :value="column.columnName"
             />
           </el-select>
         </el-form-item>
@@ -209,7 +209,7 @@
               v-for="column in sortableColumns"
               :key="column.columnName"
               :label="columnLabel(column)"
-              :value="column.javaField"
+              :value="column.columnName"
             />
           </el-select>
         </el-form-item>
@@ -250,9 +250,7 @@ const columnLabel = (column: DbColumnVO) =>
 
 const validateColumn = (columns: DbColumnVO[], value: string, callback: (error?: Error) => void) => {
   callback(
-    value && !columns.some(column => [column.columnName, column.javaField].includes(value))
-      ? new Error('字段不可用，请重新选择')
-      : undefined
+    value && !columns.some(column => column.columnName === value) ? new Error('字段不可用，请重新选择') : undefined
   );
 };
 
@@ -275,13 +273,7 @@ const rules: FormRules = {
     { required: true, message: '请选择父编码字段', trigger: 'change' },
     {
       validator: (_rule, value, callback) => {
-        if (
-          value &&
-          [
-            infoForm.value.treeCode,
-            props.columns.find(column => column.columnName === infoForm.value.treeCode)?.javaField
-          ].includes(value)
-        ) {
+        if (value && value === infoForm.value.treeCode) {
           callback(new Error('不能与编码字段相同'));
           return;
         }

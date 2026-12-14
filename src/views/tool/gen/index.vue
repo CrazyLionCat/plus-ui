@@ -28,6 +28,16 @@
               @keyup.enter="handleQuery"
             />
           </el-form-item>
+          <el-form-item label="创建时间">
+            <el-date-picker
+              v-model="dateRange"
+              type="daterange"
+              value-format="YYYY-MM-DD"
+              range-separator="-"
+              start-placeholder="开始日期"
+              end-placeholder="结束日期"
+            />
+          </el-form-item>
           <el-form-item>
             <el-button data-action="edit" type="primary" icon="Search" @click="handleQuery">搜索</el-button>
             <el-button data-action="cancel" icon="Refresh" @click="resetQuery">重置</el-button>
@@ -100,6 +110,11 @@
         @selection-change="handleTableSelectionChange"
       >
         <el-table-column type="selection" align="center" width="55"></el-table-column>
+        <el-table-column label="序号" type="index" width="70" align="center">
+          <template #default="scope">
+            {{ (queryParams.pageNum - 1) * queryParams.pageSize + scope.$index + 1 }}
+          </template>
+        </el-table-column>
         <el-table-column label="数据源" align="center" prop="dataName" min-width="110" :show-overflow-tooltip="true" />
         <el-table-column label="表名称" align="center" prop="tableName" min-width="160" :show-overflow-tooltip="true" />
         <el-table-column
@@ -124,6 +139,8 @@
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="创建时间" align="center" prop="createTime" width="170" />
+        <el-table-column label="更新时间" align="center" prop="updateTime" width="170" />
         <el-table-column label="操作" fixed="right" align="center" width="228" class-name="table-actions">
           <template #default="scope">
             <div class="table-action-buttons is-icon">
@@ -289,6 +306,7 @@ import { delTable, getDataNames, listTable, previewTable, synchDb } from '@/api/
 import { TableQuery, TableVO } from '@/api/tool/gen/types';
 import { useLoading } from '@/hooks/async/useLoading';
 import { useDialogState } from '@/hooks/dialog/useDialogState';
+import { useDateRangeQuery } from '@/hooks/form/useDateRangeQuery';
 import { useSearchReset } from '@/hooks/form/useSearchReset';
 import { useSearchToggle } from '@/hooks/form/useSearchToggle';
 import { useTableSelection } from '@/hooks/table/useTableSelection';
@@ -303,6 +321,7 @@ const tableList = ref<TableVO[]>([]);
 const { loading, withLoading } = useLoading(true);
 const { showSearch } = useSearchToggle();
 const total = ref(0);
+const { dateRange, applyDateRange, resetDateRange } = useDateRangeQuery();
 const uniqueId = ref('');
 const dataNameList = ref<Array<string>>([]);
 
@@ -415,7 +434,7 @@ const getDataNameList = async () => {
 /** 查询表集合 */
 const getList = async () => {
   await withLoading(async () => {
-    const res = await listTable(queryParams.value);
+    const res = await listTable(applyDateRange(queryParams.value));
     tableList.value = res.data?.rows;
     total.value = res.data?.total;
   });
@@ -451,6 +470,7 @@ const { resetQuery } = useSearchReset({
   queryFormRef,
   queryParams,
   pageNumKey: 'pageNum',
+  resetExtras: () => resetDateRange(),
   afterReset: () => {
     handleQuery();
   }
@@ -556,6 +576,7 @@ onMounted(() => {
   if (time != null && time != uniqueId.value) {
     uniqueId.value = time as string;
     queryParams.value.pageNum = Number(route.query.pageNum);
+    resetDateRange();
     queryFormRef.value?.resetFields();
   }
   getList();

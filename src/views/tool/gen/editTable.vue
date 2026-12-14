@@ -149,6 +149,7 @@
 import { Check } from '@element-plus/icons-vue';
 import { useElementBounding, useWindowScroll, useWindowSize } from '@vueuse/core';
 import { ElMessageBox } from 'element-plus';
+import { effectScope, onScopeDispose } from 'vue';
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import type { DictTypeVO } from '@/api/system/dict/type/types';
 import type { DbColumnVO, DbTableForm, DbTableVO } from '@/api/tool/gen/types';
@@ -161,15 +162,7 @@ import tab from '@/plugins/tab';
 import type { ColumnEditorDraft, ColumnEditorItem } from './columnRules';
 import BasicInfoForm from './basicInfoForm.vue';
 import ColumnConfigForm from './columnConfigForm.vue';
-import {
-  htmlTypes,
-  isEnabled,
-  isStatusColumn,
-  isValidJavaField,
-  scenes,
-  sortableTypes,
-  supportsDictionary
-} from './columnRules';
+import { htmlTypes, isEnabled, isValidJavaField, scenes } from './columnRules';
 import GenInfoForm from './genInfoForm.vue';
 
 const route = useRoute();
@@ -195,8 +188,11 @@ let dictLoaded = false;
 let loadSequence = 0;
 let pendingLoads = 0;
 const savedSnapshot = ref('');
-const snapshot = () => JSON.stringify([info.value, columns.value]);
-const hasChanges = computed(() => !!savedSnapshot.value && savedSnapshot.value !== snapshot());
+const snapshot = () => JSON.stringify(info.value);
+const changedColumns = reactive(new Set<number>());
+const hasChanges = computed(
+  () => !!savedSnapshot.value && (changedColumns.size > 0 || savedSnapshot.value !== snapshot())
+);
 const htmlLabels = new Map(htmlTypes.map(option => [option.value, option.label]));
 const dictNames = computed(() => new Map(dictOptions.value.map(option => [option.dictType, option.dictName])));
 
@@ -214,14 +210,10 @@ const findColumn = (name?: string) =>
       columns.value.find(column => column.javaField === name))
     : undefined;
 const toColumnName = (name?: string) => (name ? (findColumn(name)?.columnName ?? name) : '');
-const toOptionValue = (name?: string) => (name ? (findColumn(name)?.javaField ?? name) : '');
 const uniqueColumnNames = computed(
-  () =>
-    new Set<string>(info.value.enableUnique ? (info.value.uniqueFields ?? []).map(toColumnName).filter(Boolean) : [])
+  () => new Set(editorItems.value.filter(item => item.draft.unique).map(item => item.column.columnName))
 );
-const sortColumnName = computed<string | undefined>(() =>
-  info.value.enableSort ? findColumn(info.value.sortField)?.columnName : undefined
-);
+const sortColumnName = computed(() => editorItems.value.find(item => item.draft.sort)?.column.columnName);
 
 const loadDictionaries = async () => {
   if (dictLoaded || dictLoading.value) return;
@@ -253,27 +245,13 @@ const createEditorDraft = (column: DbColumnVO, unique: boolean, sort: boolean): 
     javaField: column.javaField ?? '',
     javaType: column.javaType ?? '',
     htmlType: column.htmlType ?? '',
-    queryType: draftScenes.includes('isQuery') ? column.queryType || 'EQ' : '',
+    queryType: column.queryType ?? '',
     dictType: column.dictType ?? '',
     scenes: draftScenes,
     required: isEnabled(column.isRequired),
     unique,
     sort
   };
-};
-
-const findColumnIn = (items: DbColumnVO[], name?: string) =>
-  name ? items.find(column => [column.javaField, column.columnName].includes(name)) : undefined;
-
-const clearInvalidLinkedColumns = (items: DbColumnVO[]) => {
-  const statusColumn = findColumnIn(items, info.value.statusField);
-  if (info.value.statusField && (!statusColumn || !isStatusColumn(statusColumn))) {
-    info.value.statusField = '';
-  }
-  const treeOrderColumn = findColumnIn(items, info.value.treeOrderField);
-  if (info.value.treeOrderField && !sortableTypes.includes(treeOrderColumn?.javaType ?? '')) {
-    info.value.treeOrderField = '';
-  }
 };
 
 const updateColumnFromDraft = (item: ColumnEditorItem) => {
@@ -283,8 +261,8 @@ const updateColumnFromDraft = (item: ColumnEditorItem) => {
   column.javaField = draft.javaField;
   column.javaType = draft.javaType || item.column.javaType;
   column.htmlType = draft.htmlType || item.column.htmlType;
-  column.queryType = draft.scenes.includes('isQuery') ? draft.queryType || 'EQ' : '';
-  column.dictType = supportsDictionary(draft.htmlType) ? draft.dictType : '';
+  if (draft.queryType !== (column.queryType ?? '')) column.queryType = draft.queryType;
+  if (draft.dictType !== (column.dictType ?? '')) column.dictType = draft.dictType;
   for (const scene of scenes) {
     const enabled = draft.scenes.includes(scene.key);
     if (enabled !== isEnabled(column[scene.key])) column[scene.key] = enabled ? '1' : '0';
@@ -293,42 +271,33 @@ const updateColumnFromDraft = (item: ColumnEditorItem) => {
   return column;
 };
 
-watch(
-  editorItems,
-  items => {
-    if (!items.length) return;
-    const nextColumns = items.map(updateColumnFromDraft);
-    const columnsChanged = JSON.stringify(nextColumns) !== JSON.stringify(columns.value);
-    if (columnsChanged) {
-      for (const [index, nextColumn] of nextColumns.entries()) {
-        const previousJavaField = columns.value[index]?.javaField;
-        if (previousJavaField && previousJavaField !== nextColumn.javaField) {
-          for (const key of linkedColumnOptions) {
-            if (info.value[key] === previousJavaField) info.value[key] = nextColumn.javaField;
+let columnScope = effectScope();
+onScopeDispose(() => columnScope.stop());
+
+const trackColumns = () => {
+  columnScope.stop();
+  columnScope = effectScope(true);
+  changedColumns.clear();
+  let activeSort = editorItems.value.find(item => item.draft.sort);
+  columnScope.run(() => {
+    editorItems.value.forEach((item, index) => {
+      const initial = JSON.stringify(item.draft);
+      watch(
+        () => item.draft,
+        draft => {
+          columns.value[index] = updateColumnFromDraft(item);
+          if (draft.sort && activeSort !== item) {
+            if (activeSort) activeSort.draft.sort = false;
+            activeSort = item;
           }
-        }
-      }
-      columns.value = nextColumns;
-    }
-    const uniqueFields = new Set<string>();
-    for (const [index, item] of items.entries()) {
-      if (item.draft.unique) uniqueFields.add(nextColumns[index].javaField);
-    }
-    info.value.uniqueFields = [...uniqueFields];
-    info.value.enableUnique = uniqueFields.size > 0;
-    const activeSortItem = items[editingIndex.value]?.draft.sort ? items[editingIndex.value] : undefined;
-    const sortItem = activeSortItem ?? items.find(item => item.draft.sort);
-    if (sortItem) {
-      for (const item of items) {
-        if (item !== sortItem) item.draft.sort = false;
-      }
-    }
-    info.value.sortField = sortItem?.draft.javaField ?? '';
-    info.value.enableSort = Boolean(sortItem);
-    clearInvalidLinkedColumns(nextColumns);
-  },
-  { deep: true }
-);
+          if (JSON.stringify(draft) === initial) changedColumns.delete(index);
+          else changedColumns.add(index);
+        },
+        { deep: true }
+      );
+    });
+  });
+};
 
 const resetEditingColumn = () => {
   const original = defaultColumns.value[editingIndex.value];
@@ -338,41 +307,12 @@ const resetEditingColumn = () => {
   item.draft = createEditorDraft(
     original,
     Boolean(defaultInfo.value.enableUnique) &&
-      (defaultInfo.value.uniqueFields ?? []).some(
-        field => field === original.javaField || field === original.columnName
-      ),
-    Boolean(defaultInfo.value.enableSort) &&
-      (defaultInfo.value.sortField === original.javaField || defaultInfo.value.sortField === original.columnName)
+      (defaultInfo.value.uniqueFields ?? []).some(field => field === original.columnName),
+    Boolean(defaultInfo.value.enableSort) && defaultInfo.value.sortField === original.columnName
   );
 };
 
-const linkedColumnOptions = [
-  'statusField',
-  'treeCode',
-  'treeName',
-  'treeParentCode',
-  'treeAncestorsField',
-  'treeOrderField'
-] as const;
-
-const syncEditorColumns = () => {
-  const nextColumns = editorItems.value.map(updateColumnFromDraft);
-  for (const [index, nextColumn] of nextColumns.entries()) {
-    const previousJavaField = columns.value[index]?.javaField;
-    if (previousJavaField && previousJavaField !== nextColumn.javaField) {
-      for (const key of linkedColumnOptions) {
-        if (info.value[key] === previousJavaField) info.value[key] = nextColumn.javaField;
-      }
-    }
-  }
-  columns.value = nextColumns;
-  info.value.uniqueFields = editorItems.value.filter(item => item.draft.unique).map(item => item.draft.javaField);
-  info.value.enableUnique = info.value.uniqueFields.length > 0;
-  const sortItem = editorItems.value.find(item => item.draft.sort);
-  info.value.sortField = sortItem?.draft.javaField ?? '';
-  info.value.enableSort = Boolean(sortItem);
-  clearInvalidLinkedColumns(nextColumns);
-};
+const linkedColumnOptions = ['treeCode', 'treeName', 'treeParentCode', 'treeAncestorsField', 'treeOrderField'] as const;
 
 const close = async () => {
   const current = router.currentRoute.value;
@@ -428,7 +368,7 @@ const saveChanges = async () => {
   try {
     return await withSaving(async () => {
       await nextTick();
-      syncEditorColumns();
+
       const sections = [basicInfo.value, genInfo.value];
       const results = await Promise.all(sections.map(section => section?.validate()));
       const invalid = results.findIndex(valid => !valid);
@@ -459,17 +399,23 @@ const saveChanges = async () => {
         enableExport: info.value.enableExport,
         enableStatus: Boolean(info.value.statusField),
         statusField: findColumn(info.value.statusField)?.javaField ?? '',
-        enableUnique: info.value.enableUnique,
-        uniqueFields: info.value.enableUnique
-          ? [...uniqueColumnNames.value].map(name => findColumn(name)?.javaField ?? name)
-          : [],
-        enableSort: info.value.enableSort,
-        sortField: info.value.enableSort ? (findColumn(sortColumnName.value)?.javaField ?? '') : '',
+        enableUnique: uniqueColumnNames.value.size > 0,
+        uniqueFields: columns.value
+          .filter(column => uniqueColumnNames.value.has(column.columnName))
+          .map(column => column.javaField),
+        enableSort: Boolean(sortColumnName.value),
+        sortField: findColumn(sortColumnName.value)?.javaField ?? '',
         treeRootValue: info.value.treeRootValue,
         treeAncestors: findColumn(info.value.treeAncestorsField)?.columnName ?? '',
         treeOrderField: findColumn(info.value.treeOrderField)?.columnName ?? ''
       };
-      const response = await updateGenTable({ ...info.value, columns: columns.value, params } as DbTableForm);
+      const response = await updateGenTable({
+        ...info.value,
+        ...params,
+        columns: columns.value,
+        params
+      } as DbTableForm);
+      trackColumns();
       savedSnapshot.value = snapshot();
       modal.msgSuccess(response.msg || '保存成功');
       return true;
@@ -509,33 +455,32 @@ const loadDetail = async () => {
     if (requestId !== loadSequence || route.params.tableId !== tableId) return;
     if (!detail?.info) throw new Error('未获取到数据表信息');
     const table = detail.info;
-    columns.value = (detail.rows ?? []).map(column =>
-      supportsDictionary(column.htmlType) ? column : { ...column, dictType: '' }
-    );
+    columns.value = detail.rows ?? [];
+    const fromJavaField = (name?: string) =>
+      name ? (columns.value.find(column => column.javaField === name)?.columnName ?? name) : '';
     info.value = {
       ...table,
       enableExport: table.enableExport ?? true,
-      statusField: table.enableStatus === false ? '' : toOptionValue(table.statusField),
+      statusField: table.enableStatus === false ? '' : fromJavaField(table.statusField),
       enableUnique: table.enableUnique ?? false,
-      uniqueFields: [...new Set((table.uniqueFields ?? []).map(toOptionValue))],
+      uniqueFields: [...new Set((table.uniqueFields ?? []).map(fromJavaField))],
       enableSort: table.enableSort ?? false,
-      sortField: toOptionValue(table.sortField),
+      sortField: fromJavaField(table.sortField),
       frontendType: table.frontendType || 'vue',
       treeRootValue: table.treeRootValue ?? '0'
     };
     // 统一显示旧配置中的 Java 属性引用，后续编辑属性名不影响字段关联。
-    for (const key of linkedColumnOptions) info.value[key] = toOptionValue(table[key]);
+    for (const key of linkedColumnOptions) info.value[key] = toColumnName(table[key]);
     defaultColumns.value = columns.value.map(column => ({ ...column }));
     defaultInfo.value = JSON.parse(JSON.stringify(info.value)) as Partial<DbTableVO>;
     editorItems.value = columns.value.map(column => {
       const unique =
-        Boolean(info.value.enableUnique) &&
-        (info.value.uniqueFields ?? []).some(field => [column.columnName, column.javaField].includes(field));
-      const sort =
-        Boolean(info.value.enableSort) && [column.columnName, column.javaField].includes(info.value.sortField ?? '');
+        Boolean(info.value.enableUnique) && (info.value.uniqueFields ?? []).some(field => column.columnName === field);
+      const sort = Boolean(info.value.enableSort) && column.columnName === info.value.sortField;
       return { column: { ...column }, draft: createEditorDraft(column, unique, sort) };
     });
     await nextTick();
+    trackColumns();
     if (requestId === loadSequence) savedSnapshot.value = snapshot();
   } catch {
     if (requestId === loadSequence) loadError.value = true;
