@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, reactive } from 'vue';
+import cache from '@/plugins/cache';
 
 export interface NoticeItem {
   messageId?: string | number;
@@ -17,80 +18,61 @@ export interface NoticeItem {
 }
 
 export const useNoticeStore = defineStore('notice', () => {
-  const state = reactive({
-    notices: [] as NoticeItem[],
-    counts: { system: 0, notice: 0, workflow: 0 }
+  const state = reactive({ notices: [] as NoticeItem[] });
+  let owner = '';
+  const counts = computed(() => {
+    const result = { system: 0, notice: 0, workflow: 0 };
+    for (const item of state.notices) {
+      if (!item.read) result[item.category === 'notice' || item.category === 'workflow' ? item.category : 'system']++;
+    }
+    return result;
   });
+  const unreadCount = computed(() => counts.value.system + counts.value.notice + counts.value.workflow);
+  const recent = computed(() => new Map(state.notices.map(item => [String(item.messageId), item.read])));
 
-  const unreadCount = computed(() => state.counts.system + state.counts.notice + state.counts.workflow);
-  const categoryOf = (notice: NoticeItem): keyof typeof state.counts =>
-    notice.category === 'notice' || notice.category === 'workflow' ? notice.category : 'system';
-
-  // 同步请求期间保留实时变更，避免较旧的查询结果覆盖推送或已读操作。
-  let revision = 0;
-  const changes: Array<{ revision: number; ids: string[] }> = [];
-  let syncing = false;
-
-  const sortNotices = () => {
-    state.notices.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-  };
-
-  const beginSync = () => {
-    syncing = true;
-    changes.length = 0;
-    return revision;
-  };
-
-  const finishSync = (notices: NoticeItem[], counts: typeof state.counts, startRevision: number) => {
-    state.counts = { ...counts };
-    state.notices = [...notices];
-    changes.filter(change => change.revision > startRevision).forEach(change => removeReadNotices(change.ids));
-    syncing = false;
-    changes.length = 0;
-    sortNotices();
-  };
-
-  const cancelSync = () => {
-    syncing = false;
-    changes.length = 0;
-  };
-
-  const removeNotices = (messageIds: Array<string | number>) => {
-    const ids = new Set(messageIds.map(String));
-    state.notices = state.notices.filter(item => item.messageId == null || !ids.has(String(item.messageId)));
-  };
-
-  const removeReadNotices = (messageIds: Array<string | number>) => {
-    const ids = new Set(messageIds.map(String));
-    state.notices.forEach(item => {
-      if (item.messageId != null && ids.has(String(item.messageId))) {
-        const category = categoryOf(item);
-        state.counts[category] = Math.max(0, state.counts[category] - 1);
-      }
-    });
-    removeNotices(messageIds);
-  };
-
-  const markReadBatch = (messageIds: Array<string | number>) => {
-    removeReadNotices(messageIds);
-    if (syncing) {
-      changes.push({ revision: ++revision, ids: messageIds.map(String) });
+  const persist = () => {
+    if (!owner) return;
+    try {
+      cache.local.setJSON(
+        'message:read:' + owner,
+        state.notices.filter(item => item.read).map(item => String(item.messageId))
+      );
+    } catch {
+      // 浏览器禁用本地存储时，仅保留本次会话的阅读状态。
     }
   };
 
+  // 服务端按分类返回最新的 100 条，只持久化仍在这三个列表内的已读 ID。
+  const syncRecent = (userId: string, notices: NoticeItem[]) => {
+    const ids = new Set<string>();
+    if (owner === userId) {
+      recent.value.forEach((read, id) => {
+        if (read) ids.add(id);
+      });
+    }
+    owner = userId;
+    try {
+      const saved = userId && cache.local.getJSON('message:read:' + userId);
+      if (Array.isArray(saved)) saved.forEach(id => ids.add(String(id)));
+    } catch {
+      // 损坏的缓存由本次同步结果覆盖。
+    }
+    state.notices = notices.map(item => ({ ...item, read: ids.has(String(item.messageId)) }));
+    persist();
+  };
+
+  const markReadBatch = (messageIds: Array<string | number>) => {
+    const ids = new Set(messageIds.map(String));
+    for (const item of state.notices) {
+      if (ids.has(String(item.messageId))) item.read = true;
+    }
+    persist();
+  };
+
   const clearNotice = () => {
+    owner = '';
     state.notices = [];
-    state.counts = { system: 0, notice: 0, workflow: 0 };
-    syncing = false;
-    changes.length = 0;
   };
-  return {
-    state,
-    unreadCount,
-    beginSync,
-    finishSync,
-    cancelSync,
-    markReadBatch,
-    clearNotice
-  };
+
+  return { state, counts, unreadCount, recent, syncRecent, markReadBatch, clearNotice };
 });

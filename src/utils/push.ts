@@ -3,6 +3,7 @@ import { ElNotification } from 'element-plus';
 import type { MessageVO } from '@/api/system/message/types';
 import { getMessageBox } from '@/api/system/message';
 import { useNoticeStore } from '@/store/modules/notice';
+import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
 import { parsePushMessage, resolveNoticeGroup, resolveNoticeTitle, shouldAppendNotice } from '@/utils/push-message';
 
@@ -50,7 +51,7 @@ const toNoticeItem = (item: MessageVO) => {
   return {
     messageId: item.messageId,
     title: item.title,
-    category: resolveNoticeGroup(item),
+    category: item.category || resolveNoticeGroup(item),
     type: item.type,
     source: item.source,
     message: item.message ?? '',
@@ -94,11 +95,15 @@ const initSsePush = (url: string) => {
     handlePushMessage(data.value);
     data.value = null;
   });
-  const stopStatusWatch = watch(status, value => {
-    if (value === 'OPEN') {
-      void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
-    }
-  }, { flush: 'sync' });
+  const stopStatusWatch = watch(
+    status,
+    value => {
+      if (value === 'OPEN') {
+        void initMessageBox().catch(error => console.warn('消息盒子同步失败:', error));
+      }
+    },
+    { flush: 'sync' }
+  );
   stopPushWatchers.push(stopErrorWatch, stopDataWatch, stopStatusWatch);
 };
 
@@ -162,20 +167,14 @@ export const initMessageBox = (): Promise<void> => {
     const store = useNoticeStore();
     do {
       syncAgain = false;
-      const revision = store.beginSync();
-      try {
-        const { data } = await getMessageBox();
-        if (generation !== connectionGeneration) return;
-        const notices = [...(data?.systemList ?? []), ...(data?.noticeList ?? []), ...(data?.workflowList ?? [])].map(toNoticeItem);
-        store.finishSync(notices, {
-          system: data?.systemCount ?? 0,
-          notice: data?.noticeCount ?? 0,
-          workflow: data?.workflowCount ?? 0
-        }, revision);
-      } catch (error) {
-        if (generation === connectionGeneration) store.cancelSync();
-        throw error;
-      }
+      const userId = String(useUserStore().userId);
+      const { data } = await getMessageBox();
+      if (generation !== connectionGeneration || userId !== String(useUserStore().userId)) return;
+      if (!data) throw new Error('缺少消息盒子数据');
+      const notices = [data.systemList, data.noticeList, data.workflowList].flatMap(list =>
+        list.slice(0, 100).map(toNoticeItem)
+      );
+      store.syncRecent(userId, notices);
     } while (syncAgain);
   };
   const promise = sync().finally(() => {

@@ -1,31 +1,20 @@
 <template>
   <div ref="noticeBoxRef" class="layout-navbars-breadcrumb-user-news" :class="{ 'is-expanded': expanded }">
     <div class="head-box">
-      <el-radio-group v-if="expanded" v-model="view" size="small" aria-label="消息视图">
-        <el-radio-button value="unread">未读消息</el-radio-button>
-        <el-radio-button value="history">消息记录</el-radio-button>
-      </el-radio-group>
-      <div v-else class="head-box-title">消息盒子</div>
+      <div class="head-box-title">{{ expanded ? '消息记录' : '消息盒子' }}</div>
       <div class="head-box-actions">
-        <template v-if="view === 'unread'">
+        <template v-if="!expanded">
           <el-button
             data-action="read"
             class="head-box-toggle"
             type="primary"
             link
             size="small"
-            :disabled="busy || !currentNewsList.length"
+            :disabled="!currentNewsList.length"
             @click="readAll"
           >
             当前列表已读
           </el-button>
-        </template>
-        <template v-else>
-          <el-radio-group v-model="historyFilter" size="small" aria-label="阅读状态">
-            <el-radio-button value="all">全部</el-radio-button>
-            <el-radio-button value="unread">未读</el-radio-button>
-            <el-radio-button value="read">已读</el-radio-button>
-          </el-radio-group>
         </template>
         <el-tooltip v-if="!expanded" content="展开消息盒子" placement="top">
           <el-button
@@ -45,7 +34,7 @@
           <span class="message-tab-label">
             系统
             <el-badge
-              v-if="view === 'unread' && tabCount.system > 0"
+              v-if="tabCount.system > 0"
               :value="tabCount.system"
               :max="99"
               type="danger"
@@ -59,7 +48,7 @@
           <span class="message-tab-label">
             通知
             <el-badge
-              v-if="view === 'unread' && tabCount.notice > 0"
+              v-if="tabCount.notice > 0"
               :value="tabCount.notice"
               :max="99"
               type="danger"
@@ -73,7 +62,7 @@
           <span class="message-tab-label">
             工作
             <el-badge
-              v-if="view === 'unread' && tabCount.workflow > 0"
+              v-if="tabCount.workflow > 0"
               :value="tabCount.workflow"
               :max="99"
               type="danger"
@@ -99,7 +88,7 @@
             <div class="content-box-header">
               <div class="message-heading">
                 <div class="content-box-title">{{ v.title || '消息' }}</div>
-                <span class="message-read-status" :class="{ 'is-unread': !v.read }">
+                <span v-if="v.read !== undefined" class="message-read-status" :class="{ 'is-unread': !v.read }">
                   <span v-if="!v.read" class="unread-dot" aria-hidden="true"></span>
                   {{ v.read ? '已读' : '未读' }}
                 </span>
@@ -128,7 +117,6 @@
                   type="primary"
                   link
                   size="small"
-                  :disabled="busy"
                   @click="openNotice(v)"
                 >
                   查看详情
@@ -141,13 +129,13 @@
             <div class="content-box-footer">
               <span class="content-box-time">{{ v.time }}</span>
               <el-button
-                v-if="!v.read && v.messageId != null"
+                v-if="v.read === false && v.messageId != null"
                 data-action="read"
                 class="read-action"
                 type="primary"
                 link
                 size="small"
-                :disabled="busy || isLoading"
+                :disabled="isLoading"
                 @click="markRead(v)"
               >
                 标记已读
@@ -158,7 +146,7 @@
       </template>
       <el-empty v-else-if="!isLoading" :description="emptyDescription"></el-empty>
     </div>
-    <div v-if="view === 'history' && !historyFailed" class="history-footer">
+    <div v-if="expanded && !historyFailed" class="history-footer">
       <pagination
         v-model:page="historyPage"
         v-model:limit="historyPageSize"
@@ -172,9 +160,9 @@
 </template>
 
 <script setup lang="ts" name="layoutBreadcrumbUserNews">
-import type { MessageHistoryVO } from '@/api/system/message/types';
+import type { MessageVO } from '@/api/system/message/types';
 import type { NoticeItem } from '@/store/modules/notice';
-import { getMessageList, markMessagesRead } from '@/api/system/message';
+import { getMessageList } from '@/api/system/message';
 import router from '@/router';
 import { useNoticeStore } from '@/store/modules/notice';
 import { resolveOssContent } from '@/utils/ossContent';
@@ -182,35 +170,27 @@ import { initMessageBox } from '@/utils/push';
 import { NOTICE_GROUP } from '@/utils/push-message';
 import { sanitizeHtml } from '@/utils/sanitize';
 
-withDefaults(defineProps<{ expanded?: boolean }>(), { expanded: false });
+const props = withDefaults(defineProps<{ expanded?: boolean }>(), { expanded: false });
 const emit = defineEmits<{ expand: []; navigate: [] }>();
 const noticeStore = useNoticeStore();
 
 const activeTab = defineModel<string>('activeTab', { default: NOTICE_GROUP.SYSTEM });
-const view = ref<'unread' | 'history'>('unread');
-const historyFilter = ref<'all' | 'unread' | 'read'>('all');
 const historyPage = ref(1);
 const historyPageSize = ref(10);
 const historyTotal = ref(0);
-const historyRows = ref<MessageHistoryVO[]>([]);
+const historyRows = ref<MessageVO[]>([]);
 const historyLoading = ref(false);
 const historyFailed = ref(false);
 const expandedMessageIds = ref<Set<string>>(new Set());
 const expandableMessageIds = ref<Set<string>>(new Set());
 const loading = ref(false);
 const loadFailed = ref(false);
-const busy = ref(false);
 const noticeBoxRef = ref<HTMLElement>();
 const newsList = computed(() => noticeStore.state.notices);
 const safeContents = ref<Record<string, string>>({});
 let refreshSequence = 0;
 let historySequence = 0;
 let resizeObserver: ResizeObserver | undefined;
-let historyStoreSyncPaused = false;
-let disposed = false;
-let readSyncPromise: Promise<void> | undefined;
-let historyRefreshPending = false;
-
 const refreshMessages = async () => {
   const sequence = ++refreshSequence;
   loading.value = true;
@@ -226,6 +206,7 @@ const refreshMessages = async () => {
 
 onMounted(() => {
   void refreshMessages();
+  if (props.expanded) void refreshHistory();
   if (noticeBoxRef.value && typeof ResizeObserver !== 'undefined') {
     resizeObserver = new ResizeObserver(() => {
       void nextTick().then(measureExpandableMessages);
@@ -242,8 +223,7 @@ const refreshHistory = async () => {
     const { data } = await getMessageList({
       pageNum: historyPage.value,
       pageSize: historyPageSize.value,
-      category: activeTab.value,
-      readStatus: historyFilter.value === 'all' ? undefined : historyFilter.value === 'read' ? 1 : 0
+      category: activeTab.value
     });
     if (sequence !== historySequence) return;
     if (!data) throw new Error('缺少消息记录分页数据');
@@ -258,12 +238,11 @@ const refreshHistory = async () => {
   }
 };
 
-watch([view, activeTab, historyFilter], ([currentView]) => {
+watch(activeTab, () => {
   expandedMessageIds.value = new Set();
-  // 视图或筛选变化后，旧查询不再属于当前列表。
   historySequence++;
   historyLoading.value = false;
-  if (currentView !== 'history') return;
+  if (!props.expanded) return;
   historyRows.value = [];
   historyTotal.value = 0;
   if (historyPage.value !== 1) {
@@ -274,49 +253,46 @@ watch([view, activeTab, historyFilter], ([currentView]) => {
 });
 
 watch([historyPage, historyPageSize], () => {
-  if (view.value === 'history') {
+  if (props.expanded) {
     expandedMessageIds.value = new Set();
     historyRows.value = [];
     void refreshHistory();
   }
 });
 
-watch([view, activeTab, historyFilter, historyPage, historyPageSize], async () => {
+watch([activeTab, historyPage, historyPageSize], async () => {
   await nextTick();
   noticeBoxRef.value?.querySelector('.content-box')?.scrollTo({ top: 0 });
 });
 
-// 实时推送和已读操作先更新消息盒子，历史记录同步刷新当前筛选结果。
-watch(newsList, () => {
-  if (!historyStoreSyncPaused && view.value === 'history' && historyFilter.value !== 'read') {
-    void refreshHistory();
-  }
+// 只监听消息盒子同步，切换分类与标记已读不额外请求。
+watch(newsList, (current, previous) => {
+  if (!props.expanded) return;
+  const latestId = (items: NoticeItem[]) => items.find(item => item.category === activeTab.value)?.messageId;
+  if (latestId(current) !== latestId(previous)) void refreshHistory();
 });
 
 onBeforeUnmount(() => {
-  disposed = true;
   historySequence++;
   resizeObserver?.disconnect();
 });
 
-const tabCount = computed(() => noticeStore.state.counts);
-
-const currentNewsList = computed(() => {
-  return newsList.value.filter(item => {
-    return (item.category || NOTICE_GROUP.SYSTEM) === activeTab.value;
-  });
-});
-
+const tabCount = computed(() => noticeStore.counts);
+const currentNewsList = computed(() => newsList.value.filter(item => !item.read && item.category === activeTab.value));
 const displayedMessages = computed(() =>
-  view.value === 'history'
-    ? historyRows.value.map(item => ({ ...item, read: item.readStatus === 1, time: item.createTime ?? '' }))
+  props.expanded
+    ? historyRows.value.map(item => ({
+        ...item,
+        read: noticeStore.recent.get(String(item.messageId)),
+        time: item.createTime ?? ''
+      }))
     : currentNewsList.value
 );
-type DisplayedMessage = Pick<NoticeItem, 'messageId' | 'read' | 'path'>;
+type DisplayedMessage = Pick<NoticeItem, 'messageId' | 'path'> & { read?: boolean };
 
-const isLoading = computed(() => (view.value === 'history' ? historyLoading.value : loading.value));
-const showLoadError = computed(() => (view.value === 'history' ? historyFailed.value : loadFailed.value));
-const reloadList = () => (view.value === 'history' ? refreshHistory() : refreshMessages());
+const isLoading = computed(() => (props.expanded ? historyLoading.value : loading.value));
+const showLoadError = computed(() => (props.expanded ? historyFailed.value : loadFailed.value));
+const reloadList = () => (props.expanded ? refreshHistory() : refreshMessages());
 
 const isMessageExpanded = (messageId?: string | number) => {
   return messageId != null && expandedMessageIds.value.has(String(messageId));
@@ -360,31 +336,6 @@ const measureExpandableMessages = () => {
   expandableMessageIds.value = next;
 };
 
-const syncAfterRead = () => {
-  historyRefreshPending ||= view.value === 'history' && historyFilter.value !== 'read';
-  historyStoreSyncPaused = true;
-  if (readSyncPromise) {
-    // initMessageBox 会合并并发调用，并在当前查询结束后补查最后一次已读操作。
-    void initMessageBox().catch(() => {
-      // 同步失败仍保留本地已读结果，下次打开消息盒子时校准。
-    });
-    return;
-  }
-  readSyncPromise = initMessageBox()
-    .catch(() => {
-      // 本地阅读状态已更新，后台同步失败时由下一次消息同步恢复计数。
-    })
-    .finally(() => {
-      historyStoreSyncPaused = false;
-      const shouldRefreshHistory = historyRefreshPending && view.value === 'history' && historyFilter.value !== 'read';
-      historyRefreshPending = false;
-      readSyncPromise = undefined;
-      if (!disposed && shouldRefreshHistory) {
-        void refreshHistory();
-      }
-    });
-};
-
 // 消息正文可能包含富文本和 OSS 标记；仅在列表变化时解析，过期结果不覆盖新列表。
 watch(
   displayedMessages,
@@ -411,69 +362,36 @@ watch(
 );
 
 const emptyDescription = computed(() => {
-  if (view.value === 'history') {
+  if (props.expanded) {
     const categoryName =
       activeTab.value === NOTICE_GROUP.NOTICE ? '通知' : activeTab.value === NOTICE_GROUP.WORKFLOW ? '工作' : '系统';
-    if (historyFilter.value === 'read') return `暂无已读${categoryName}消息`;
-    if (historyFilter.value === 'unread') return `暂无未读${categoryName}消息`;
     return `暂无${categoryName}消息记录`;
   }
   if (activeTab.value === NOTICE_GROUP.NOTICE) {
-    return '暂无通知公告消息';
+    return '暂无未读通知公告';
   }
   if (activeTab.value === NOTICE_GROUP.WORKFLOW) {
-    return '暂无工作流消息';
+    return '暂无未读工作流消息';
   }
-  return '暂无系统消息';
+  return '暂无未读系统消息';
 });
 
-// 已读失败时保留消息供重试，成功后即时更新本地未读状态。
-const markRead = async (current: DisplayedMessage) => {
-  if (busy.value || current.messageId == null) return false;
-  busy.value = true;
-  try {
-    await markMessagesRead([current.messageId]);
-    // 成功后立即更新记录中的状态，后台同步只负责校准列表与计数。
-    historyRows.value.forEach(item => {
-      if (String(item.messageId) === String(current.messageId)) item.readStatus = 1;
-    });
-    noticeStore.markReadBatch([current.messageId]);
-    syncAfterRead();
-    return true;
-  } catch {
-    return false;
-  } finally {
-    busy.value = false;
-  }
+const markRead = (current: DisplayedMessage) => {
+  if (current.read === false && current.messageId != null) noticeStore.markReadBatch([current.messageId]);
 };
 
 const openNotice = async (current: DisplayedMessage) => {
   const path = current.path;
   if (!path) return;
-  // 阅读状态同步失败不应阻断详情访问；markRead 自行处理失败并保留未读状态。
-  if (!current.read) void markRead(current);
+  markRead(current);
   const failure = await router.push(path);
   if (!failure || router.currentRoute.value.fullPath === router.resolve(path).fullPath) {
     emit('navigate');
   }
 };
 
-const readAll = async () => {
-  if (busy.value) return;
-  const ids = currentNewsList.value
-    .map(item => item.messageId)
-    .filter((id): id is string | number => id !== undefined && id !== null);
-  if (!ids.length) return;
-  busy.value = true;
-  try {
-    await markMessagesRead(ids);
-    noticeStore.markReadBatch(ids);
-    syncAfterRead();
-  } catch {
-    // 请求层已提示错误，保留未读消息供重试。
-  } finally {
-    busy.value = false;
-  }
+const readAll = () => {
+  noticeStore.markReadBatch(currentNewsList.value.flatMap(item => (item.messageId == null ? [] : [item.messageId])));
 };
 </script>
 
