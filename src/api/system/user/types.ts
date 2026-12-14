@@ -77,8 +77,6 @@ export interface UserForm {
  * 个人资料表单类型
  */
 export interface UserProfileForm {
-  /** 当前登录密码，用于身份核验 */
-  password: string;
   nickName?: string;
   phoneNumber?: string;
   email?: string;

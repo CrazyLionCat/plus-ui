@@ -9,7 +9,6 @@
     :close-on-press-escape="!saving"
     :show-close="!saving"
     @open="initForm"
-    @close="form.password = ''"
   >
     <el-form
       ref="formRef"
@@ -41,15 +40,6 @@
         show-icon
         class="mb-3"
       />
-      <el-form-item label="当前登录密码" prop="password">
-        <el-input
-          v-model="form.password"
-          type="password"
-          show-password
-          autocomplete="current-password"
-          placeholder="请输入当前登录密码确认修改"
-        />
-      </el-form-item>
     </el-form>
     <template #footer>
       <el-button data-action="cancel" :disabled="saving" @click="visible = false">取消</el-button>
@@ -76,7 +66,7 @@ const formRef = ref<ElFormInstance>();
 const saving = ref(false);
 const fields = ['nickName', 'gender', 'phoneNumber', 'email'] as const;
 const original = reactive({ nickName: '', gender: '', phoneNumber: '', email: '' });
-const form = reactive({ ...original, password: '' });
+const form = reactive({ ...original });
 const changed = computed(() => fields.filter(key => form[key] !== original[key]));
 const removed = computed(() => [
   ...(original.phoneNumber && !form.phoneNumber ? ['手机号码'] : []),
@@ -85,13 +75,12 @@ const removed = computed(() => [
 const rules: ElFormRules = {
   nickName: [{ required: true, whitespace: true, message: '请输入用户昵称', trigger: 'blur' }],
   phoneNumber: [{ pattern: /^1[3-9]\d{9}$/, message: '请输入正确的11位手机号码', trigger: 'blur' }],
-  email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }],
-  password: [{ required: true, whitespace: true, message: '请输入当前登录密码', trigger: 'blur' }]
+  email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }]
 };
 
 const initForm = () => {
   for (const key of fields) original[key] = props.user[key] ?? '';
-  Object.assign(form, original, { password: '' });
+  Object.assign(form, original);
   formRef.value?.clearValidate();
 };
 
@@ -99,7 +88,7 @@ const submit = async () => {
   if (saving.value || !changed.value.length) return;
   const valid = await formRef.value?.validate().catch(() => false);
   if (!valid || saving.value || !changed.value.length) return;
-  const profile: UserProfileForm = { password: form.password };
+  const profile: UserProfileForm = {};
   for (const key of changed.value) profile[key] = form[key];
   saving.value = true;
   try {
@@ -111,7 +100,6 @@ const submit = async () => {
   } catch {
     // 请求层已提示失败原因，保留编辑内容供重试。
   } finally {
-    form.password = '';
     saving.value = false;
   }
 };

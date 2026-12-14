@@ -85,26 +85,6 @@
           </div>
         </div>
       </div>
-      <el-form
-        v-if="hasChanges"
-        ref="avatarFormRef"
-        :model="avatarForm"
-        :rules="avatarRules"
-        :disabled="saving"
-        label-position="top"
-        class="avatar-password"
-        @submit.prevent="saveAvatar"
-      >
-        <el-form-item label="登录密码" prop="password">
-          <el-input
-            v-model="avatarForm.password"
-            type="password"
-            show-password
-            autocomplete="current-password"
-            placeholder="请输入当前登录密码"
-          />
-        </el-form-item>
-      </el-form>
       <el-progress v-if="saving" :percentage="50" indeterminate :show-text="false" />
       <template #footer>
         <el-button data-action="cancel" :disabled="saving" @click="open = false">取消</el-button>
@@ -144,9 +124,6 @@ const hasChanges = ref(false);
 const cropperHost = ref<HTMLElement>();
 const previewCanvas = ref<HTMLCanvasElement>();
 const imageUploadRef = ref<UploadInstance>();
-const avatarFormRef = ref<ElFormInstance>();
-const avatarForm = reactive({ password: '' });
-const avatarRules: ElFormRules = { password: [{ required: true, message: '请输入当前登录密码', trigger: 'blur' }] };
 const canEdit = computed(() => imageReady.value && !imageLoading.value && !saving.value);
 let cropper: Cropper | undefined;
 let imageUrl: string | undefined;
@@ -387,9 +364,8 @@ watch(
 /** 优先导出固定尺寸 WebP，浏览器不支持时使用其返回的 PNG；未改变裁剪时复用上传结果。 */
 const saveAvatar = async () => {
   if (!canEdit.value || !hasChanges.value) return;
-  const valid = await avatarFormRef.value?.validate().catch(() => false);
   const selection = cropper?.getCropperSelection();
-  if (!valid || !canEdit.value || !hasChanges.value || !selection) return;
+  if (!selection) return;
   saving.value = true;
   const editingVersion = loadVersion;
   try {
@@ -431,7 +407,7 @@ const saveAvatar = async () => {
     }
     const candidate = uploadedAvatar;
     try {
-      await updateUserProfile({ avatar: candidate.data.ossId, password: avatarForm.password }, false);
+      await updateUserProfile({ avatar: candidate.data.ossId }, false);
     } catch (error) {
       // 响应丢失不代表写入失败；重新读取当前头像确认结果，不据此删除上传文件。
       const current = await getUserProfile(false).catch(() => null);
@@ -445,7 +421,6 @@ const saveAvatar = async () => {
     }
     if (editingVersion !== loadVersion) return;
     await userStore.cacheAvatar(candidate.blob);
-    avatarForm.password = '';
     open.value = false;
     modal.msgSuccess('修改成功');
   } catch (error) {
@@ -464,8 +439,6 @@ const reset = () => {
   imageReady.value = false;
   imageError.value = false;
   hasChanges.value = false;
-  avatarForm.password = '';
-  avatarFormRef.value?.clearValidate();
 };
 onBeforeUnmount(reset);
 </script>
@@ -587,9 +560,6 @@ onBeforeUnmount(reset);
 .avatar-preview > .el-icon {
   position: absolute;
   inset: 0;
-}
-.avatar-password {
-  margin-top: 20px;
 }
 @media (max-width: 600px) {
   .avatar-editor {
