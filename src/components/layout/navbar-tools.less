@@ -1,0 +1,82 @@
+.navbar-tools-panel {
+  .tool-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+    .ant-btn {
+      border-radius: 10px;
+      height: 42px;
+      background: var(--tool-fill);
+      font-size: 14px;
+    }
+    .ant-btn:hover {
+      color: var(--layout-primary-react);
+      background: color-mix(in srgb, var(--layout-primary-react) 10%, transparent);
+    }
+  }
+  .tool-preference,
+  .tools-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+  }
+  .tool-preference {
+    margin-top: 8px;
+    > div {
+      width: 156px;
+      display: flex;
+      gap: 5px;
+    }
+    .ant-btn {
+      flex: 1;
+      min-width: 0;
+      height: 30px;
+      font-size: 13px;
+      padding: 0;
+      border-radius: 10px;
+    }
+  }
+  .tools-footer {
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--tool-border);
+    .ant-btn {
+      padding: 0 8px;
+      font-size: 14px;
+    }
+  }
+}
+.ant-pro-layout .ant-pro-layout-header .layout-action-button:is(.navbar-tools-trigger, .message-box-trigger) {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 19px;
+  &[aria-expanded='true'],
+  &.has-unread,
+  &:hover {
+    background: color-mix(in srgb, var(--layout-primary-react) 9%, transparent) !important;
+    .anticon {
+      color: var(--layout-primary-react) !important;
+    }
+  }
+}
+
+.navbar-account {
+  background: var(--app-surface-react, #fff);
+  min-width: 200px;
+  border-radius: 12px;
+  box-shadow: 0 6px 22px #0002;
+  overflow: hidden;
+  .ant-dropdown-menu {
+    box-shadow: none;
+  }
+  .navbar-identity {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 16px;
+    border-bottom: 1px solid #8883;
+  }
+}

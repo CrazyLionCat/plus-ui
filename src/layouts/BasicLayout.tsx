@@ -1,8 +1,8 @@
 ﻿import type { CSSProperties, ReactNode } from 'react';
-import { LogoutOutlined, SettingOutlined, UserOutlined } from '@ant-design/icons';
+import { LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { ProLayout } from '@ant-design/pro-components';
 import { history, Outlet, useLocation } from '@umijs/max';
-import { Button, ConfigProvider, Dropdown, message, Spin, Tooltip, theme as antdTheme, type MenuProps } from 'antd';
+import { Avatar, Modal, ConfigProvider, Dropdown, message, Spin, theme as antdTheme, type MenuProps } from 'antd';
 import enUS from 'antd/locale/en_US';
 import zhCN from 'antd/locale/zh_CN';
 import 'dayjs/locale/zh-cn';
@@ -13,14 +13,10 @@ import { logout } from '@/api/login';
 import { isHandledRequestError } from '@/api/request';
 import defaultAvatar from '@/assets/images/profile.jpg';
 import appLogo from '@/assets/logo/logo.png';
-import ExternalLinkButton from '@/components/layout/ExternalLinkButton';
 import KeepAliveTabs from '@/components/layout/KeepAliveTabs';
 import LayoutSettings from '@/components/layout/LayoutSettings';
-import LocaleSelect from '@/components/layout/LocaleSelect';
-import MenuSearch from '@/components/layout/MenuSearch';
 import MessageBox from '@/components/layout/MessageBox';
-import Screenfull from '@/components/layout/Screenfull';
-import SizeSelect from '@/components/layout/SizeSelect';
+import NavbarTools from '@/components/layout/NavbarTools';
 import TagsView from '@/components/layout/TagsView';
 import { useAppStore } from '@/stores/appStore';
 import { usePermissionStore } from '@/stores/permissionStore';
@@ -63,9 +59,7 @@ export default function BasicLayout() {
   const layoutSettings = useAppStore(state => state.layoutSettings);
   const setLayoutSettings = useAppStore(state => state.setLayoutSettings);
   const appLocale = useAppStore(state => state.appLocale);
-  const setAppLocale = useAppStore(state => state.setAppLocale);
   const componentSize = useAppStore(state => state.componentSize);
-  const setComponentSize = useAppStore(state => state.setComponentSize);
 
   useEffect(() => {
     if (!getToken()) {
@@ -365,12 +359,7 @@ export default function BasicLayout() {
       label: '个人中心',
       onClick: () => history.push('/user/profile')
     },
-    {
-      key: 'setting',
-      icon: <SettingOutlined />,
-      label: '布局设置',
-      onClick: () => setSettingsOpen(true)
-    },
+
     {
       type: 'divider'
     },
@@ -378,19 +367,26 @@ export default function BasicLayout() {
       key: 'logout',
       icon: <LogoutOutlined />,
       label: '退出登录',
-      onClick: async () => {
-        try {
-          await logout();
-        } finally {
-          closePush();
-          pushStartedRef.current = false;
-          removeToken();
-          clearUserInfo();
-          clearMenus();
-          resetTags();
-          history.replace('/login');
-        }
-      }
+      danger: true,
+      onClick: () =>
+        Modal.confirm({
+          title: '确定注销并退出系统吗？',
+          okText: '退出登录',
+          cancelText: '取消',
+          onOk: async () => {
+            try {
+              await logout();
+            } finally {
+              closePush();
+              pushStartedRef.current = false;
+              removeToken();
+              clearUserInfo();
+              clearMenus();
+              resetTags();
+              history.replace('/login');
+            }
+          }
+        })
     }
   ];
 
@@ -456,31 +452,30 @@ export default function BasicLayout() {
         subMenuItemRender={(item, _dom) => menuNode(item as RuntimeMenuItem)}
         avatarProps={{
           src: userInfo?.user.avatarUrl || defaultAvatar,
-          title: userInfo?.user.nickName || userInfo?.user.userName,
+          title: false,
           render: (_, dom) => (
-            <Dropdown menu={{ items: userMenu }} placement="bottomRight" trigger={['click']}>
+            <Dropdown
+              menu={{ items: userMenu }}
+              placement="bottomRight"
+              trigger={['click']}
+              popupRender={menu => (
+                <div className="navbar-account">
+                  <div className="navbar-identity">
+                    <Avatar size={40} src={userInfo?.user.avatarUrl || defaultAvatar} />
+                    <div>
+                      <strong>{userInfo?.user.nickName || userInfo?.user.userName}</strong>
+                      <div>{userInfo?.user.userName}</div>
+                    </div>
+                  </div>
+                  {menu}
+                </div>
+              )}
+            >
               {dom}
             </Dropdown>
           )
         }}
-        actionsRender={() => [
-          <MenuSearch key="search" />,
-          <MessageBox key="message" userId={userInfo?.user.userId} />,
-          <ExternalLinkButton key="git" type="git" />,
-          <ExternalLinkButton key="doc" type="doc" />,
-          <Screenfull key="screenfull" />,
-          <LocaleSelect key="locale" value={appLocale} onChange={setAppLocale} />,
-          <SizeSelect key="size" value={componentSize} onChange={setComponentSize} />,
-          <Tooltip key="setting" title="布局设置">
-            <Button
-              type="text"
-              className="layout-action-button"
-              icon={<SettingOutlined />}
-              aria-label="布局设置"
-              onClick={() => setSettingsOpen(true)}
-            />
-          </Tooltip>
-        ]}
+        actionsRender={() => [<NavbarTools key="tools" />, <MessageBox key="message" userId={userInfo?.user.userId} />]}
       >
         {layoutSettings.tagsView && (
           <TagsView

@@ -11,20 +11,13 @@
 
 .message-box-badge {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   align-items: center;
   justify-content: center;
 }
-
 .message-box-trigger {
-  width: 32px;
-  height: 32px;
   padding: 0;
-}
-
-.message-box-popover {
-  min-width: 0;
 }
 
 .menu-search-list-react {
@@ -85,74 +78,126 @@
   color: var(--app-text-muted-react);
 }
 
-.message-box-head {
+.message-panel {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 38px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--app-border-react);
-}
-
-.message-box-head .ant-btn {
-  padding-inline: 4px;
-}
-
-.message-box-list {
-  height: 300px;
-  padding-top: 8px;
-  overflow: auto;
-}
-
-.message-box-item {
-  gap: 10px;
-  align-items: flex-start !important;
-  padding: 10px 8px !important;
-  border-block-end: 0 !important;
-  border-radius: 8px;
-  cursor: pointer;
-}
-
-.message-box-item:hover {
-  background: var(--app-primary-soft-react);
-}
-
-.message-box-item-main {
-  display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
-  color: var(--app-text-react);
-  font-size: 13px;
-  line-height: 1.6;
+  > header,
+  .message-record header,
+  .message-record footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .ant-tabs-nav {
+    margin: 0;
+  }
+  .ant-tabs-nav-list {
+    width: 100%;
+  }
+  .ant-tabs-tab {
+    flex: 1;
+    justify-content: center;
+    margin: 0 !important;
+    padding: 8px 0;
+  }
+  .ant-btn-link {
+    padding: 0;
+    font-size: 12px;
+  }
+  .message-records {
+    height: 300px;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .message-record {
+    padding: 12px 4px;
+    border-bottom: 1px solid var(--ant-color-border-secondary, rgba(128, 128, 128, 0.2));
+    overflow-wrap: anywhere;
+    header {
+      flex-wrap: wrap;
+      justify-content: flex-start;
+    }
+    strong {
+      flex: 1;
+      min-width: 64px;
+    }
+    footer,
+    small {
+      color: var(--app-text-muted-react);
+      font-size: 12px;
+    }
+    .unread {
+      color: var(--layout-primary-react);
+    }
+  }
+  .record-body {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--app-text-secondary-react);
+    margin: 6px 0;
+    img {
+      max-width: 100%;
+    }
+    p {
+      margin: 0;
+    }
+    pre {
+      white-space: pre-wrap;
+    }
+  }
+  .record-body.clipped > div {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    max-height: 3.2em;
+    overflow: hidden;
+  }
+  &.history-panel {
+    height: min(70vh, 680px);
+    max-height: calc(100dvh - 180px);
+    .message-records {
+      flex: 1;
+      min-height: 0;
+    }
+    .ant-pagination {
+      flex-wrap: wrap;
+    }
+  }
 }
-
-.message-box-item-title {
-  overflow: hidden;
-  color: var(--app-link-react);
-  font-size: 12px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (max-width: 768px) {
+  .message-history-dialog.ant-modal {
+    margin: 0;
+    max-width: 100vw;
+    width: 100vw !important;
+    padding: 0;
+    .ant-modal-container {
+      height: 100dvh;
+      border-radius: 0;
+    }
+    .history-panel {
+      height: calc(100dvh - 110px);
+      max-height: none;
+    }
+  }
 }
-
-.message-box-item-message {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@media (prefers-reduced-motion: no-preference) {
+  .message-box-trigger:not(:hover, :focus).message-motion-default .anticon {
+    animation: message-bell 8s infinite;
+  }
+  .message-box-trigger:not(:hover, :focus).message-motion-strong .anticon {
+    animation: message-bell 5s infinite;
+  }
 }
-
-.message-box-item-content {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--app-text-secondary-react);
-  text-overflow: ellipsis;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.message-box-item-time {
-  color: var(--app-text-muted-react);
-  font-size: 12px;
+@keyframes message-bell {
+  0%,
+  6%,
+  100% {
+    transform: translateY(0);
+  }
+  3% {
+    transform: translateY(-4px);
+  }
 }

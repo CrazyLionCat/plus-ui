@@ -107,6 +107,19 @@ export default function LayoutSettings({ open, value, onChange, onOpenChange }: 
 
       <Divider />
       <h3 className="layout-settings-title">系统布局配置</h3>
+      <SettingRow label="消息图标动效">
+        <Segmented
+          value={value.messageMotion}
+          options={[
+            { label: '默认', value: 'default' },
+            { label: '关闭', value: 'off' },
+            { label: '强提醒', value: 'strong' }
+          ]}
+          onChange={messageMotion =>
+            patchValue({ messageMotion: messageMotion as LayoutSettingsValue['messageMotion'] })
+          }
+        />
+      </SettingRow>
       <SettingRow label="开启 TagsView">
         <Switch checked={value.tagsView} onChange={tagsView => patchValue({ tagsView })} />
       </SettingRow>

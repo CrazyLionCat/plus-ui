@@ -17,7 +17,11 @@ export function getReadMessageIds(userId?: string | number) {
 
 export function setReadMessageIds(userId: string | number | undefined, ids: Array<string | number>) {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(storageKey(userId), JSON.stringify([...new Set(ids.map(String))]));
+  try {
+    window.localStorage.setItem(storageKey(userId), JSON.stringify([...new Set(ids.map(String))]));
+  } catch {
+    /* 禁用存储时仍可使用会话内的已读状态 */
+  }
 }
 
 export function markMessageRead(userId: string | number | undefined, messageId?: string | number) {

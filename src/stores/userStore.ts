@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { UserInfo } from '@/api/system/user/types';
 import defaultAvatar from '@/assets/images/profile.jpg';
+import { useNoticeStore } from './noticeStore';
 
 interface UserState {
   userInfo?: UserInfo;
@@ -22,5 +23,8 @@ export const useUserStore = create<UserState>(set => ({
           }
         : undefined
     }),
-  clearUserInfo: () => set({ userInfo: undefined })
+  clearUserInfo: () => {
+    useNoticeStore.getState().clearNotice();
+    set({ userInfo: undefined });
+  }
 }));

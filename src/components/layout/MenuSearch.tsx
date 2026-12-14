@@ -1,7 +1,6 @@
 import { EnterOutlined, SearchOutlined } from '@ant-design/icons';
 import { history } from '@umijs/max';
-import { useBoolean } from 'ahooks';
-import { Button, Empty, Input, List, Modal, Tooltip } from 'antd';
+import { Empty, Input, List, Modal } from 'antd';
 import { useMemo, useState } from 'react';
 import { usePermissionStore } from '@/stores/permissionStore';
 import { appendRouteQuery, flattenBackendRoutes, routeIcon } from '@/utils/menu';
@@ -13,9 +12,8 @@ interface SearchItem {
   icon?: React.ReactNode;
 }
 
-export default function MenuSearch() {
+export default function MenuSearch({ open, closeModal }: { open: boolean; closeModal: () => void }) {
   const backendRoutes = usePermissionStore(state => state.backendRoutes);
-  const [open, { setTrue: openModal, setFalse: closeModal }] = useBoolean(false);
   const [keyword, setKeyword] = useState('');
 
   const searchItems = useMemo<SearchItem[]>(() => {
@@ -47,15 +45,6 @@ export default function MenuSearch() {
 
   return (
     <>
-      <Tooltip title="搜索菜单">
-        <Button
-          type="text"
-          className="layout-action-button"
-          icon={<SearchOutlined />}
-          aria-label="搜索菜单"
-          onClick={openModal}
-        />
-      </Tooltip>
       <Modal
         title="搜索菜单"
         open={open}

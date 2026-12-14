@@ -11,6 +11,7 @@ export interface LayoutSettingsValue {
   darkMode: boolean;
   theme: string;
   radiusBase: number;
+  messageMotion: 'default' | 'off' | 'strong';
   tagsView: boolean;
   tagsViewPersist: boolean;
   tagsIcon: boolean;
@@ -29,6 +30,7 @@ export const defaultLayoutSettings: LayoutSettingsValue = {
   darkMode: false,
   theme: '#409EFF',
   radiusBase: 6,
+  messageMotion: 'default',
   tagsView: true,
   tagsViewPersist: false,
   tagsIcon: true,

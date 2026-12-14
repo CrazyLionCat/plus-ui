@@ -6,7 +6,7 @@ import { useNoticeStore, type NoticeItem } from '@/stores/noticeStore';
 import { useUserStore } from '@/stores/userStore';
 import { getToken } from '@/utils/auth';
 import { appEnv } from '@/utils/env';
-import { getReadMessageIds } from '@/utils/messageRead';
+import { getReadMessageIds, setReadMessageIds } from '@/utils/messageRead';
 import { parsePushMessage, resolveNoticeGroup, resolveNoticeTitle, shouldAppendNotice } from '@/utils/pushMessage';
 
 let eventSource: EventSource | undefined;
@@ -38,12 +38,12 @@ function withRead(messageId?: string | number) {
   return getReadMessageIds(currentUserId()).has(String(messageId));
 }
 
-function toNoticeItem(item: MessageVO, category: NoticeItem['category']): NoticeItem {
+function toNoticeItem(item: MessageVO, category: NoticeItem['category'], readIds: Set<string>): NoticeItem {
   const timestamp = item.createTime ? new Date(item.createTime).getTime() : Date.now();
   return {
     ...item,
     category,
-    read: withRead(item.messageId),
+    read: readIds.has(String(item.messageId)),
     timestamp,
     time: formatNoticeTime(timestamp)
   };
@@ -170,19 +170,29 @@ function initWsPush(path: string) {
   connect();
 }
 
+let boxSequence = 0;
 export async function initMessageBox() {
   if (!messageEnabled()) {
     useNoticeStore.getState().clearNotice();
     return;
   }
+  const owner = currentUserId();
+  const sequence = ++boxSequence;
   const res = await getMessageBox();
-  useNoticeStore
-    .getState()
-    .setNotices([
-      ...(res.data?.systemList || []).map(item => toNoticeItem(item, 'system')),
-      ...(res.data?.noticeList || []).map(item => toNoticeItem(item, 'notice')),
-      ...(res.data?.workflowList || []).map(item => toNoticeItem(item, 'workflow'))
-    ]);
+  if (sequence !== boxSequence || owner !== currentUserId() || !owner) return;
+  const store = useNoticeStore.getState();
+  const ids = getReadMessageIds(owner);
+  for (const item of store.notices) if (item.read) ids.add(String(item.messageId));
+  const notices = [
+    ...(res.data?.systemList || []).map(item => toNoticeItem(item, 'system', ids)),
+    ...(res.data?.noticeList || []).map(item => toNoticeItem(item, 'notice', ids)),
+    ...(res.data?.workflowList || []).map(item => toNoticeItem(item, 'workflow', ids))
+  ];
+  store.setNotices(notices);
+  setReadMessageIds(
+    owner,
+    notices.filter(item => item.read).map(item => item.messageId)
+  );
 }
 
 export function initPush() {

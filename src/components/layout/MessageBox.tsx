@@ -1,13 +1,29 @@
-import { BellOutlined, CheckOutlined, ReloadOutlined } from '@ant-design/icons';
+import { MessageFilled, FullscreenOutlined, ArrowRightOutlined } from '@ant-design/icons';
 import { history } from '@umijs/max';
 import { useBoolean, useRequest } from 'ahooks';
-import { Badge, Button, Empty, List, Popover, Space, Spin, Tabs, Tag, Tooltip, Typography, message } from 'antd';
-import { useEffect, useMemo, useState } from 'react';
-import type { MessageVO } from '@/api/system/message/types';
-import { getMessageBox } from '@/api/system/message';
+import {
+  Badge,
+  Button,
+  Empty,
+  Pagination,
+  Modal,
+  Popover,
+  Space,
+  Spin,
+  Tabs,
+  Tooltip,
+  Typography,
+  message
+} from 'antd';
+import { useEffect, useRef, useMemo, useState } from 'react';
+import { getMessageList } from '@/api/system/message';
+import { useAppStore } from '@/stores/appStore';
 import { useNoticeStore, type NoticeItem } from '@/stores/noticeStore';
-import { getReadMessageIds, markMessageRead, markMessageReadBatch } from '@/utils/messageRead';
+import { markMessageRead, markMessageReadBatch } from '@/utils/messageRead';
+import { resolveOssContent } from '@/utils/ossContent';
+import { initMessageBox } from '@/utils/push';
 import { isHttp } from '@/utils/ruoyi';
+import { sanitizeHtml } from '@/utils/sanitize';
 
 type MessageCategory = 'system' | 'notice' | 'workflow';
 
@@ -16,9 +32,9 @@ interface MessageBoxProps {
 }
 
 const categoryMeta: Record<MessageCategory, { label: string; empty: string }> = {
-  system: { label: '系统', empty: '暂无系统消息' },
-  notice: { label: '通知', empty: '暂无通知公告消息' },
-  workflow: { label: '工作', empty: '暂无工作流消息' }
+  system: { label: '系统', empty: '暂无未读系统消息' },
+  notice: { label: '通知', empty: '暂无未读通知公告消息' },
+  workflow: { label: '工作', empty: '暂无未读工作流消息' }
 };
 
 function formatTime(value?: string) {
@@ -28,64 +44,147 @@ function formatTime(value?: string) {
   return time.toLocaleString();
 }
 
-function withReadState(userId: string | number | undefined, category: MessageCategory, list?: MessageVO[]) {
-  const readIds = getReadMessageIds(userId);
-  return (list || []).map(item => ({
-    ...item,
-    category,
-    read: item.messageId !== undefined && item.messageId !== null ? readIds.has(String(item.messageId)) : false,
-    timestamp: item.createTime ? new Date(item.createTime).getTime() : Date.now(),
-    time: formatTime(item.createTime)
-  }));
+function MessageRow({
+  item,
+  read,
+  onRead,
+  onNavigate
+}: {
+  item: NoticeItem;
+  read?: boolean;
+  onRead: () => void;
+  onNavigate: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflow, setOverflow] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const { data: html } = useRequest(
+    async () => {
+      if (!item.content) return '';
+      try {
+        return sanitizeHtml(await resolveOssContent(item.content));
+      } catch {
+        return sanitizeHtml(item.content);
+      }
+    },
+    { refreshDeps: [item.content] }
+  );
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || expanded) return;
+    const check = () =>
+      setOverflow(
+        Array.from(el.children).some(
+          node => node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1
+        )
+      );
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    const changes = new MutationObserver(check);
+    changes.observe(el, { childList: true, subtree: true, characterData: true });
+    el.addEventListener('load', check, true);
+    check();
+    return () => {
+      observer.disconnect();
+      changes.disconnect();
+      el.removeEventListener('load', check, true);
+    };
+  }, [expanded]);
+  return (
+    <article className="message-record">
+      <header>
+        <strong>{item.title || '消息'}</strong>
+        {read !== undefined && <small className={read ? '' : 'unread'}>{read ? '已读' : '● 未读'}</small>}
+        {(overflow || expanded) && (
+          <Button type="link" size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            {expanded ? '收起' : '展开'}
+          </Button>
+        )}
+        {item.path && (
+          <Button type="link" size="small" onClick={onNavigate}>
+            查看详情
+            <ArrowRightOutlined />
+          </Button>
+        )}
+      </header>
+      <div ref={ref} className={expanded ? 'record-body' : 'record-body clipped'}>
+        <div>{item.message}</div>
+        {html && <div dangerouslySetInnerHTML={{ __html: html }} />}
+      </div>
+      <footer>
+        {item.time || formatTime(item.createTime)}
+        {read === false && (
+          <Button type="link" size="small" onClick={onRead}>
+            标记已读
+          </Button>
+        )}
+      </footer>
+    </article>
+  );
 }
-
 export default function MessageBox({ userId }: MessageBoxProps) {
   const [open, { set: setOpen, setFalse: closePopover }] = useBoolean(false);
   const [tooltipOpen, { set: setTooltipOpen, setFalse: closeTooltip }] = useBoolean(false);
   const [activeKey, setActiveKey] = useState<MessageCategory>('system');
+  const motion = useAppStore(state => state.layoutSettings.messageMotion);
+  const [expanded, setExpanded] = useState(false);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
   const items = useNoticeStore(state => state.notices);
-  const setNotices = useNoticeStore(state => state.setNotices);
+
   const markRead = useNoticeStore(state => state.markRead);
   const markReadBatch = useNoticeStore(state => state.markReadBatch);
 
-  const { loading, run: loadMessages } = useRequest(
-    async () => {
-      const res = await getMessageBox();
-      return [
-        ...withReadState(userId, 'system', res.data?.systemList),
-        ...withReadState(userId, 'notice', res.data?.noticeList),
-        ...withReadState(userId, 'workflow', res.data?.workflowList)
-      ] as NoticeItem[];
-    },
-    {
-      manual: true,
-      onSuccess: data => setNotices(data),
-      onError: error => {
-        message.error((error as Error).message || '加载消息失败');
-      }
+  const {
+    loading,
+    error,
+    run: loadMessages
+  } = useRequest(initMessageBox, {
+    manual: true,
+    onError: error => {
+      message.error((error as Error).message || '加载消息失败');
     }
-  );
-
-  useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+  });
 
   const unreadCount = items.filter(item => !item.read).length;
   const grouped = useMemo(
     () => ({
-      system: items.filter(item => item.category === 'system'),
-      notice: items.filter(item => item.category === 'notice'),
-      workflow: items.filter(item => item.category === 'workflow')
+      system: items.filter(item => !item.read && item.category === 'system'),
+      notice: items.filter(item => !item.read && item.category === 'notice'),
+      workflow: items.filter(item => !item.read && item.category === 'workflow')
     }),
     [items]
   );
 
-  const currentItems = grouped[activeKey];
+  const latest = items.find(item => item.category === activeKey)?.messageId;
+  const archive = useRequest(
+    async () => {
+      const { data } = await getMessageList({ category: activeKey, pageNum: page, pageSize: size });
+      return { ...data, category: activeKey, page, size };
+    },
+    {
+      ready: expanded,
+      refreshDeps: [page, size, activeKey, latest, userId],
+      onSuccess: data => {
+        const last = Math.max(1, Math.ceil(data.total / size));
+        if (page > last) setPage(last);
+      }
+    }
+  );
+  const result = archive.data;
+  const rows = result?.category === activeKey && result.page === page && result.size === size ? result.rows : [];
+  const recent = new Map(items.map(item => [String(item.messageId), item.read]));
+  const currentItems: NoticeItem[] = expanded
+    ? rows.map(item => ({ ...item, category: activeKey, read: recent.get(String(item.messageId)) ?? false }))
+    : grouped[activeKey];
 
-  const readMessage = (item: NoticeItem) => {
-    markMessageRead(userId, item.messageId);
-    markRead(item.messageId);
-    if (item.path) {
+  const readMessage = (item: NoticeItem, navigate = false) => {
+    if (recent.get(String(item.messageId)) === false) {
+      markMessageRead(userId, item.messageId);
+      markRead(item.messageId);
+    }
+    if (navigate && item.path) {
+      setExpanded(false);
       closePopover();
       if (isHttp(item.path)) {
         window.open(item.path, '_blank', 'noopener,noreferrer');
@@ -98,83 +197,148 @@ export default function MessageBox({ userId }: MessageBoxProps) {
   const readAll = () => {
     markMessageReadBatch(
       userId,
-      items.map(item => item.messageId)
+      grouped[activeKey].map(item => item.messageId)
     );
-    markReadBatch(items.map(item => item.messageId));
+    markReadBatch(grouped[activeKey].map(item => item.messageId));
   };
 
+  const label = unreadCount ? '消息盒子，' + unreadCount + ' 条未读' : '消息盒子';
+  const busy = expanded ? archive.loading : loading;
+  const failed = expanded ? archive.error : error;
   const content = (
-    <div className="message-box-popover">
-      <div className="message-box-head">
-        <Typography.Text strong>消息盒子</Typography.Text>
-        <Space size={4}>
-          <Button type="link" size="small" icon={<ReloadOutlined />} onClick={loadMessages}>
-            刷新
-          </Button>
-          <Button type="link" size="small" icon={<CheckOutlined />} onClick={readAll}>
-            全部已读
-          </Button>
-        </Space>
-      </div>
+    <div className={expanded ? 'message-panel history-panel' : 'message-panel'}>
+      <header>
+        <Typography.Text strong>{expanded ? '消息记录' : '消息盒子'}</Typography.Text>
+        {!expanded && (
+          <Space size={4}>
+            <Button type="link" size="small" disabled={!currentItems.length} onClick={readAll}>
+              当前列表已读
+            </Button>
+            <Tooltip title="展开消息盒子">
+              <Button
+                type="link"
+                size="small"
+                aria-label="展开消息盒子"
+                icon={<FullscreenOutlined />}
+                onClick={() => {
+                  closePopover();
+                  setPage(1);
+                  setSize(10);
+                  setExpanded(true);
+                }}
+              />
+            </Tooltip>
+          </Space>
+        )}
+      </header>
       <Tabs
         activeKey={activeKey}
-        onChange={key => setActiveKey(key as MessageCategory)}
-        size="small"
+        onChange={key => {
+          setPage(1);
+          setActiveKey(key as MessageCategory);
+        }}
         items={(Object.keys(categoryMeta) as MessageCategory[]).map(key => ({
           key,
-          label: `${categoryMeta[key].label} ${grouped[key].length}`
+          label: (
+            <Space size={4}>
+              {categoryMeta[key].label}
+              <Badge size="small" count={grouped[key].length} />
+            </Space>
+          )
         }))}
       />
-      <Spin spinning={loading}>
-        <div className="message-box-list">
-          {currentItems.length ? (
-            <List
-              dataSource={currentItems}
-              rowKey={item => String(item.messageId)}
-              renderItem={item => (
-                <List.Item className="message-box-item" onClick={() => readMessage(item)}>
-                  <div className="message-box-item-main">
-                    <div className="message-box-item-title">{item.title || '消息'}</div>
-                    <div className="message-box-item-message">{item.message}</div>
-                    {item.content && <div className="message-box-item-content">{item.content}</div>}
-                    <div className="message-box-item-time">{item.time || formatTime(item.createTime)}</div>
-                  </div>
-                  <Tag color={item.read ? 'success' : 'error'}>{item.read ? '已读' : '未读'}</Tag>
-                </List.Item>
-              )}
-            />
+      <div className="message-records" key={activeKey + page + ':' + size}>
+        <Spin spinning={busy}>
+          {failed ? (
+            <Empty description="消息加载失败">
+              <Button type="link" onClick={() => (expanded ? archive.refresh() : loadMessages())}>
+                重新加载
+              </Button>
+            </Empty>
+          ) : currentItems.length ? (
+            currentItems.map(item => (
+              <MessageRow
+                key={item.messageId}
+                item={item}
+                read={recent.get(String(item.messageId))}
+                onRead={() => readMessage(item)}
+                onNavigate={() => readMessage(item, true)}
+              />
+            ))
           ) : (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={categoryMeta[activeKey].empty} />
+            !busy && (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  expanded ? '暂无' + categoryMeta[activeKey].label + '消息记录' : categoryMeta[activeKey].empty
+                }
+              />
+            )
           )}
-        </div>
-      </Spin>
+        </Spin>
+      </div>
+      {expanded && !failed && !!result?.total && (
+        <Pagination
+          size="small"
+          align="end"
+          total={result.total}
+          current={page}
+          pageSize={size}
+          showSizeChanger
+          showTotal={total => '共 ' + total + ' 条'}
+          onChange={(next, count) => {
+            setPage(size === count ? next : 1);
+            setSize(count);
+          }}
+        />
+      )}
     </div>
   );
-
   return (
-    <Popover
-      open={open}
-      onOpenChange={next => {
-        setOpen(next);
-        if (next) closeTooltip();
-        if (next) loadMessages();
-      }}
-      placement="bottomRight"
-      trigger="click"
-      content={content}
-      arrow={false}
-      styles={{ container: { width: 340 } }}
-    >
-      <Tooltip title="消息盒子" open={tooltipOpen && !open} onOpenChange={setTooltipOpen}>
-        <Badge className="message-box-badge" count={unreadCount} size="small" overflowCount={99} offset={[-5, 5]}>
-          <Button
-            type="text"
-            className="layout-action-button message-box-trigger"
-            icon={<BellOutlined />}
-            onClick={closeTooltip}
-          />
-        </Badge>
-      </Tooltip>
-    </Popover>
+    <>
+      <Popover
+        open={open}
+        destroyOnHidden
+        onOpenChange={next => {
+          setOpen(next);
+          if (next) {
+            closeTooltip();
+            loadMessages();
+          }
+        }}
+        placement="bottomRight"
+        trigger="click"
+        content={!expanded && content}
+        styles={{ root: { width: 'min(300px,94vw)' } }}
+        arrow={{ pointAtCenter: true }}
+      >
+        <Tooltip title={label} open={tooltipOpen && !open && !expanded} onOpenChange={setTooltipOpen}>
+          <Badge className="message-box-badge" count={unreadCount} size="small" offset={[-4, 5]}>
+            <Button
+              aria-label={label}
+              aria-expanded={open || expanded}
+              type="text"
+              className={
+                'layout-action-button message-box-trigger ' +
+                (unreadCount ? 'has-unread message-motion-' + (open || expanded ? 'off' : motion) : '')
+              }
+              icon={<MessageFilled />}
+            />
+          </Badge>
+        </Tooltip>
+      </Popover>
+      <Modal
+        title="消息盒子"
+        open={expanded}
+        className="message-history-dialog"
+        width="min(760px,94vw)"
+        centered
+        destroyOnHidden
+        footer={null}
+        onCancel={() => setExpanded(false)}
+      >
+        {expanded && content}
+      </Modal>
+    </>
   );
 }
