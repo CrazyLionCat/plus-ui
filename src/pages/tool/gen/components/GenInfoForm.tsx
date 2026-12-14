@@ -4,7 +4,7 @@ import { Col, Form, Input, Radio, Row, Select, Switch, Tooltip, TreeSelect } fro
 import { useMemo } from 'react';
 import type { MenuVO } from '@/api/system/menu/types';
 import type { DbColumnVO, DbTableVO } from '@/api/tool/gen/types';
-import { sortableJavaTypes } from './genConfig';
+import { isStatusColumn, sortableJavaTypes } from './genConfig';
 
 interface GenInfoFormProps {
   form: FormInstance<DbTableVO>;
@@ -122,7 +122,7 @@ export default function GenInfoForm({ form, columns, menuOptions }: GenInfoFormP
             {enableStatus && (
               <Col xs={24} md={16}>
                 <Form.Item name="statusField" label="状态字段" rules={[{ required: true, message: '请选择状态字段' }]}>
-                  <Select options={columnOptions} />
+                  <Select options={columnOptions.filter((_, index) => isStatusColumn(columns[index]))} />
                 </Form.Item>
               </Col>
             )}

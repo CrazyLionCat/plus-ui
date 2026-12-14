@@ -2,7 +2,14 @@ import { ProTable, type ProColumns } from '@ant-design/pro-components';
 import { Checkbox, Input, Select } from 'antd';
 import type { DictTypeVO } from '@/api/system/dict/type/types';
 import type { DbColumnVO } from '@/api/tool/gen/types';
-import { dictHtmlTypes, htmlTypeOptions, javaTypeOptions, normalizeGenColumn, queryTypeOptions } from './genConfig';
+import {
+  isEnabled,
+  dictHtmlTypes,
+  htmlTypeOptions,
+  javaTypeOptions,
+  normalizeGenColumn,
+  queryTypeOptions
+} from './genConfig';
 
 interface ColumnInfoTableProps {
   columns: DbColumnVO[];
@@ -65,7 +72,7 @@ export default function ColumnInfoTable({ columns, dictOptions, onChange }: Colu
       width: 80,
       render: (_: unknown, row: DbColumnVO) => (
         <Checkbox
-          checked={row[field] === '1'}
+          checked={isEnabled(row[field])}
           onChange={event => patchColumn(row, { [field]: event.target.checked ? '1' : '0' })}
         />
       )

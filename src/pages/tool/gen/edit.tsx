@@ -2,7 +2,7 @@ import { ArrowLeftOutlined, SaveOutlined } from '@ant-design/icons';
 import { PageContainer } from '@ant-design/pro-components';
 import { history, useLocation } from '@umijs/max';
 import { useRequest } from 'ahooks';
-import { Button, Card, Form, message, Space, Spin, Tabs } from 'antd';
+import { Modal, Button, Card, Form, message, Space, Spin, Tabs } from 'antd';
 import { useEffect, useState } from 'react';
 import type { DictTypeVO } from '@/api/system/dict/type/types';
 import type { MenuVO } from '@/api/system/menu/types';
@@ -13,7 +13,15 @@ import { getGenTable, updateGenTable } from '@/api/tool/gen';
 import { handleTree } from '@/utils/ruoyi';
 import BasicInfoForm from './components/BasicInfoForm';
 import ColumnInfoTable from './components/ColumnInfoTable';
-import { normalizeGenColumn, normalizeStringArray } from './components/genConfig';
+import {
+  resolveColumnName,
+  resolveJavaFields,
+  sortableJavaTypes,
+  isValidJavaField,
+  isStatusColumn,
+  normalizeGenColumn,
+  normalizeStringArray
+} from './components/genConfig';
 import GenInfoForm from './components/GenInfoForm';
 
 function getTableId(pathname: string) {
@@ -43,6 +51,7 @@ export default function ToolGenEditPage() {
   const pageNum = new URLSearchParams(location.search).get('pageNum') || '1';
   const [form] = Form.useForm<DbTableVO>();
   const [tableInfo, setTableInfo] = useState<Partial<DbTableVO>>({});
+  const [dirty, setDirty] = useState(false);
   const [columns, setColumns] = useState<DbColumnVO[]>([]);
   const [dictOptions, setDictOptions] = useState<DictTypeVO[]>([]);
   const [menuOptions, setMenuOptions] = useState<MenuVO[]>([]);
@@ -59,6 +68,19 @@ export default function ToolGenEditPage() {
       manual: true,
       onSuccess: ({ detail, dicts, menus }) => {
         const info = withDefaults(detail.info || {});
+        const rows = detail.rows || [];
+        for (const key of [
+          'treeCode',
+          'treeName',
+          'treeParentCode',
+          'treeAncestorsField',
+          'treeOrderField',
+          'statusField',
+          'sortField'
+        ] as const)
+          info[key] = resolveColumnName(rows, info[key]);
+        info.uniqueFields = info.uniqueFields?.map(name => resolveColumnName(rows, name));
+        setDirty(false);
         setTableInfo(info);
         setColumns((detail.rows || []).map(normalizeGenColumn));
         setDictOptions(dicts);
@@ -74,31 +96,56 @@ export default function ToolGenEditPage() {
     loadGenConfig(tableId);
   }, [loadGenConfig, tableId]);
 
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   const submitForm = async () => {
     const values = await form.validateFields();
-    const normalizedColumns = columns.map(normalizeGenColumn);
-    await submitGenConfig({
-      ...tableInfo,
-      ...values,
-      tableId,
-      columns: normalizedColumns,
-      params: {
-        treeCode: values.treeCode,
-        treeName: values.treeName,
-        treeParentCode: values.treeParentCode,
-        parentMenuId: values.parentMenuId,
-        enableExport: values.enableExport,
-        enableStatus: values.enableStatus,
-        statusField: values.statusField,
-        enableUnique: values.enableUnique,
-        uniqueFields: values.uniqueFields,
-        enableSort: values.enableSort,
-        sortField: values.sortField,
-        treeRootValue: values.treeRootValue,
-        treeAncestors: values.treeAncestorsField,
-        treeOrderField: values.treeOrderField
-      }
-    });
+    const fields = columns.map(column => column.javaField?.trim() || '');
+    const invalid = columns.find((_, i) => !isValidJavaField(fields[i]) || fields.indexOf(fields[i]) !== i);
+    if (invalid) {
+      setActiveTab('columnInfo');
+      message.warning('请检查字段 ' + invalid.columnName + ' 的 Java 属性，不能为空、重复、关键字或非法标识符');
+      return;
+    }
+    if (values.enableStatus && !columns.some(col => col.columnName === values.statusField && isStatusColumn(col))) {
+      message.warning('请选择有效的状态字段');
+      return;
+    }
+    if (
+      values.enableSort &&
+      !columns.some(col => col.columnName === values.sortField && sortableJavaTypes.includes(col.javaType || ''))
+    ) {
+      message.warning('请选择有效的排序字段');
+      return;
+    }
+    const normalizedColumns = columns.map(column =>
+      normalizeGenColumn({ ...column, javaField: column.javaField?.trim() })
+    );
+    const params = {
+      treeCode: values.treeCode,
+      treeName: values.treeName,
+      treeParentCode: values.treeParentCode,
+      parentMenuId: values.parentMenuId,
+      enableExport: values.enableExport,
+      enableStatus: values.enableStatus,
+      statusField: values.enableStatus ? resolveJavaFields(normalizedColumns, [values.statusField || ''])[0] : '',
+      enableUnique: values.enableUnique,
+      uniqueFields: values.enableUnique ? resolveJavaFields(normalizedColumns, values.uniqueFields || []) : [],
+      enableSort: values.enableSort,
+      sortField: values.enableSort ? resolveJavaFields(normalizedColumns, [values.sortField || ''])[0] : '',
+      treeRootValue: values.treeRootValue,
+      treeAncestors: values.treeAncestorsField,
+      treeOrderField: values.treeOrderField
+    };
+    await submitGenConfig({ ...tableInfo, ...values, ...params, tableId, columns: normalizedColumns, params });
+    setDirty(false);
     message.success('操作成功');
     backToList();
   };
@@ -107,23 +154,34 @@ export default function ToolGenEditPage() {
     <PageContainer title="修改生成配置">
       <Spin spinning={loading}>
         <Card>
-          <Form form={form} layout="vertical">
+          <Form onValuesChange={() => setDirty(true)} form={form} layout="vertical">
             <Tabs
               activeKey={activeTab}
               onChange={setActiveTab}
               items={[
                 {
                   key: 'basic',
+                  forceRender: true,
                   label: '基本信息',
                   children: <BasicInfoForm />
                 },
                 {
                   key: 'columnInfo',
                   label: '字段信息',
-                  children: <ColumnInfoTable columns={columns} dictOptions={dictOptions} onChange={setColumns} />
+                  children: (
+                    <ColumnInfoTable
+                      columns={columns}
+                      dictOptions={dictOptions}
+                      onChange={next => {
+                        setDirty(true);
+                        setColumns(next);
+                      }}
+                    />
+                  )
                 },
                 {
                   key: 'genInfo',
+                  forceRender: true,
                   label: '生成信息',
                   children: <GenInfoForm form={form} columns={columns} menuOptions={menuOptions} />
                 }
@@ -135,7 +193,12 @@ export default function ToolGenEditPage() {
             <Button type="primary" icon={<SaveOutlined />} loading={submitLoading} onClick={submitForm}>
               提交
             </Button>
-            <Button icon={<ArrowLeftOutlined />} onClick={backToList}>
+            <Button
+              icon={<ArrowLeftOutlined />}
+              onClick={() =>
+                dirty ? Modal.confirm({ title: '有未保存的修改，确认放弃并返回？', onOk: backToList }) : backToList()
+              }
+            >
               返回
             </Button>
           </Space>
