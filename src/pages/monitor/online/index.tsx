@@ -4,6 +4,7 @@ import { message } from 'antd';
 import { useMemo, useRef } from 'react';
 import type { OnlineQuery, OnlineVO } from '@/api/monitor/online/types';
 import { forceLogout, listOnline } from '@/api/monitor/online';
+import DeviceValue from '@/components/common/DeviceValue';
 import DictTag from '@/components/common/DictTag';
 import EllipsisText from '@/components/common/EllipsisText';
 import RowActions from '@/components/common/RowActions';
@@ -13,7 +14,6 @@ import { useUserStore } from '@/stores/userStore';
 import { dictOptions } from '@/utils/dict';
 import { hasPermi } from '@/utils/permission';
 import { toPageQuery, toTableData } from '@/utils/ruoyi';
-
 
 export default function MonitorOnlinePage() {
   const actionRef = useRef<ActionType | undefined>(undefined);
@@ -83,14 +83,14 @@ export default function MonitorOnlinePage() {
       dataIndex: 'os',
       search: false,
       width: 150,
-      render: (_, row) => <EllipsisText value={row.os} maxWidth={130} />
+      render: (_, row) => <DeviceValue value={row.os} />
     },
     {
       title: '浏览器',
       dataIndex: 'browser',
       search: false,
       width: 150,
-      render: (_, row) => <EllipsisText value={row.browser} maxWidth={130} />
+      render: (_, row) => <DeviceValue value={row.browser} browser />
     },
     { title: '登录时间', dataIndex: 'loginTime', valueType: 'dateTime', search: false, width: 170 },
     {

@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import type { OperLogQuery, OperLogVO } from '@/api/monitor/operlog/types';
 import type { DictData } from '@/api/system/dict/data/types';
 import { cleanOperlog, delOperlog, listOperlog } from '@/api/monitor/operlog';
+import DeviceValue from '@/components/common/DeviceValue';
 import DictTag from '@/components/common/DictTag';
 import EllipsisText from '@/components/common/EllipsisText';
 import JsonViewer from '@/components/common/JsonViewer';
@@ -13,13 +14,12 @@ import RowActions from '@/components/common/RowActions';
 import { useDateRangeQuery } from '@/hooks/useDateRangeQuery';
 import { useDict } from '@/hooks/useDict';
 import { useTableExport } from '@/hooks/useTableExport';
-import { useTableSelection } from '@/hooks/useTableSelection';
 import { useTableScroll } from '@/hooks/useTableScroll';
+import { useTableSelection } from '@/hooks/useTableSelection';
 import { useUserStore } from '@/stores/userStore';
 import { dictOptions } from '@/utils/dict';
 import { hasPermi } from '@/utils/permission';
 import { toPageQuery, toTableData, withTableSort } from '@/utils/ruoyi';
-
 
 function dictText(dicts: DictData[] | undefined, value?: string | number) {
   const normalized = value === undefined || value === null ? undefined : String(value);
@@ -111,13 +111,13 @@ export default function MonitorOperlogPage() {
       title: '浏览器',
       dataIndex: 'browser',
       width: 140,
-      render: (_, row) => <EllipsisText value={row.browser} maxWidth={120} />
+      render: (_, row) => <DeviceValue value={row.browser} browser />
     },
     {
       title: '操作系统',
       dataIndex: 'os',
       width: 140,
-      render: (_, row) => <EllipsisText value={row.os} maxWidth={120} />
+      render: (_, row) => <DeviceValue value={row.os} />
     },
     {
       title: '操作地址',

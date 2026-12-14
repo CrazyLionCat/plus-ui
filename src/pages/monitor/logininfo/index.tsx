@@ -4,18 +4,18 @@ import { Button, message, Popconfirm } from 'antd';
 import { useMemo, useRef } from 'react';
 import type { LoginInfoQuery, LoginInfoVO } from '@/api/monitor/logininfo/types';
 import { cleanLoginInfo, delLoginInfo, listLoginInfo, unlockLoginInfo } from '@/api/monitor/logininfo';
+import DeviceValue from '@/components/common/DeviceValue';
 import DictTag from '@/components/common/DictTag';
 import EllipsisText from '@/components/common/EllipsisText';
 import { useDateRangeQuery } from '@/hooks/useDateRangeQuery';
 import { useDict } from '@/hooks/useDict';
 import { useTableExport } from '@/hooks/useTableExport';
-import { useTableSelection } from '@/hooks/useTableSelection';
 import { useTableScroll } from '@/hooks/useTableScroll';
+import { useTableSelection } from '@/hooks/useTableSelection';
 import { useUserStore } from '@/stores/userStore';
 import { dictOptions } from '@/utils/dict';
 import { hasPermi } from '@/utils/permission';
 import { toPageQuery, toTableData, withTableSort } from '@/utils/ruoyi';
-
 
 export default function MonitorLoginInfoPage() {
   const actionRef = useRef<ActionType | undefined>(undefined);
@@ -98,14 +98,14 @@ export default function MonitorLoginInfoPage() {
       dataIndex: 'os',
       search: false,
       width: 150,
-      render: (_, row) => <EllipsisText value={row.os} maxWidth={130} />
+      render: (_, row) => <DeviceValue value={row.os} />
     },
     {
       title: '浏览器',
       dataIndex: 'browser',
       search: false,
       width: 150,
-      render: (_, row) => <EllipsisText value={row.browser} maxWidth={130} />
+      render: (_, row) => <DeviceValue value={row.browser} browser />
     },
     {
       title: '登录状态',
