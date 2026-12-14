@@ -40,6 +40,7 @@ export default function ImportTableModal({
 }: ImportTableModalProps) {
   const actionRef = useRef<ActionType | undefined>(undefined);
   const [selectedRows, setSelectedRows] = useState<DbTableVO[]>([]);
+  const [saving, setSaving] = useState(false);
   const [dataName, setDataName] = useState<string>();
   const currentDataName = dataName || initialDataName || dataNames[0];
 
@@ -59,29 +60,45 @@ export default function ImportTableModal({
       message.warning('请选择要导入的表');
       return;
     }
-    const res = await importTable({ tables: tableNames.join(','), dataName: currentDataName });
-    message.success(res.msg || '导入成功');
-    setSelectedRows([]);
-    setDataName(undefined);
-    onSuccess();
+    setSaving(true);
+    try {
+      const res = await importTable({ tables: tableNames.join(','), dataName: currentDataName });
+      message.success(res.msg || '导入成功');
+      setSelectedRows([]);
+      setDataName(undefined);
+      onSuccess();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <Modal title="导入表" open={open} width={900} onOk={submit} onCancel={closeModal} destroyOnHidden>
+    <Modal
+      confirmLoading={saving}
+      closable={!saving}
+      title="导入表"
+      open={open}
+      width={900}
+      onOk={submit}
+      onCancel={closeModal}
+      destroyOnHidden
+    >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         <Select
+          disabled={saving}
           showSearch
           value={currentDataName}
           onChange={value => {
             setDataName(value);
             setSelectedRows([]);
-            setTimeout(() => actionRef.current?.reloadAndRest?.(), 0);
           }}
           placeholder="请选择/输入数据源名称"
           options={dataNames.map(item => ({ label: item, value: item }))}
           style={{ width: 260 }}
         />
         <ProTable<DbTableVO, DbTableQuery>
+          key={currentDataName}
+          params={{ dataName: currentDataName }}
           actionRef={actionRef}
           rowKey="tableName"
           columns={columns}
@@ -89,6 +106,7 @@ export default function ImportTableModal({
           search={{ labelWidth: 80 }}
           pagination={{ defaultPageSize: 10, showSizeChanger: true }}
           rowSelection={{
+            preserveSelectedRowKeys: true,
             selectedRowKeys: selectedRows.map(item => item.tableName),
             onChange: (_, rows) => setSelectedRows(rows)
           }}
