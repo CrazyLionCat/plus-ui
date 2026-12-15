@@ -350,7 +350,7 @@ const preview = ref<{
   activePath: '',
   loading: false,
   highlightEnabled: true,
-  fileWidth: 240
+  fileWidth: 340
 });
 type PreviewFileNode = { label: string; key?: string; children?: PreviewFileNode[] };
 const previewTreeProps = { label: 'label', children: 'children' };
