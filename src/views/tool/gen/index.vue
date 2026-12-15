@@ -349,7 +349,7 @@ const preview = ref<{
   activeKey: '',
   activePath: '',
   loading: false,
-  highlightEnabled: false,
+  highlightEnabled: true,
   fileWidth: 240
 });
 type PreviewFileNode = { label: string; key?: string; children?: PreviewFileNode[] };
@@ -410,8 +410,26 @@ const previewFileTree = computed<PreviewFileNode[]>(() => {
         children: compressFolders(current.children ?? [])
       };
     });
-  return compressFolders(roots);
+  return sortPreviewNodes(compressFolders(roots));
 });
+/** 判断节点或其子节点中是否包含后端 Java 文件 */
+const hasBackendJavaFile = (node: PreviewFileNode): boolean =>
+  node.children?.length ? node.children.some(hasBackendJavaFile) : node.label.endsWith('.java');
+/** 按 IDEA 项目树习惯排序：含后端 Java 文件的节点优先，其次目录，最后按名称自然排序 */
+const sortPreviewNodes = (nodes: PreviewFileNode[]): PreviewFileNode[] =>
+  nodes
+    .toSorted((left, right) => {
+      const leftJava = hasBackendJavaFile(left);
+      const rightJava = hasBackendJavaFile(right);
+      if (leftJava !== rightJava) return leftJava ? -1 : 1;
+      const leftFolder = !!left.children?.length;
+      const rightFolder = !!right.children?.length;
+      if (leftFolder !== rightFolder) return leftFolder ? -1 : 1;
+      return left.label.localeCompare(right.label, undefined, { numeric: true });
+    })
+    .map(node => (node.children ? { ...node, children: sortPreviewNodes(node.children) } : node));
+const collectPreviewFileKeys = (nodes: PreviewFileNode[]): string[] =>
+  nodes.flatMap(node => (node.children ? collectPreviewFileKeys(node.children) : node.key ? [node.key] : []));
 const {
   ids,
   single,
@@ -482,14 +500,14 @@ const handlePreview = async (row: Partial<TableVO>) => {
   preview.value.activeKey = '';
   preview.value.activePath = '';
   preview.value.loading = true;
-  preview.value.highlightEnabled = false;
+  preview.value.highlightEnabled = true;
   openPreviewDialog();
   try {
     const res = await previewTable(row.tableId);
     if (requestId !== previewRequestId) return;
     const data = res.data ?? {};
     preview.value.data = data;
-    const firstFile = Object.keys(data)[0];
+    const firstFile = collectPreviewFileKeys(previewFileTree.value)[0];
     preview.value.activeKey = firstFile ?? '';
     preview.value.activePath = firstFile ?? '';
   } finally {

@@ -19,6 +19,13 @@ export default {
       el.addEventListener('click', handler);
       el.$destroyCopy = () => el.removeEventListener('click', handler);
     }
+  },
+  updated(el: any, { value, arg }: DirectiveBinding) {
+    if (arg === 'callback') {
+      el.$copyCallback = value;
+    } else {
+      el.$copyValue = value;
+    }
   }
 };
 
