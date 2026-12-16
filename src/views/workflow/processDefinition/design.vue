@@ -5,10 +5,10 @@
 </template>
 
 <script setup name="WarmFlow" lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue';
+import { onMounted } from 'vue';
 import { useRoute } from 'vue-router';
 import tab from '@/plugins/tab';
-import { getToken } from '@/utils/auth';
+import { useWarmFlowFrame } from '@/utils/useWarmFlowFrame';
 
 const route = useRoute();
 // definitionId为需要查询的流程定义id，
@@ -16,14 +16,9 @@ const route = useRoute();
 const iframeUrl = ref('');
 const baseUrl = import.meta.env.VITE_APP_BASE_API;
 
-const onDesignerMessage = (event: MessageEvent) => {
-  if (event.data?.method === 'close') {
-    close();
-  }
-};
+const iframe = useWarmFlowFrame(close);
 const open = async (definitionId, disabled) => {
-  const url = baseUrl + `/warm-flow-ui/index.html?id=${definitionId}`;
-  iframeUrl.value = url + '&Authorization=Bearer ' + getToken() + '&clientid=' + import.meta.env.VITE_APP_CLIENT_ID;
+  iframeUrl.value = baseUrl + `/warm-flow-ui/index.html?id=${definitionId}`;
 };
 /** 关闭按钮 */
 function close() {
@@ -35,13 +30,9 @@ function close() {
 }
 
 onMounted(() => {
-  window.addEventListener('message', onDesignerMessage);
   open(route.query.definitionId, route.query.disabled);
 });
 
-onBeforeUnmount(() => {
-  window.removeEventListener('message', onDesignerMessage);
-});
 /**
  * 对外暴露子组件方法
  */
