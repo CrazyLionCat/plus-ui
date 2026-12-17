@@ -1,4 +1,4 @@
-declare module '*.vue' {
+﻿declare module '*.vue' {
   import { DefineComponent } from 'vue';
   const Component: DefineComponent<{}, {}, any>;
   export default Component;
@@ -19,8 +19,7 @@ interface ImportMetaEnv {
   VITE_APP_SNAILAI_ADMIN: string;
   VITE_APP_ENV: string;
   VITE_APP_ENCRYPT: string;
-  VITE_APP_RSA_PUBLIC_KEY: string;
-  VITE_APP_RSA_PRIVATE_KEY: string;
+  VITE_APP_SM2_PUBLIC_KEY: string;
   VITE_APP_CLIENT_ID: string;
   VITE_APP_MESSAGE_ENABLED: string;
   VITE_APP_MESSAGE_TRANSPORT: string;

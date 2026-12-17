@@ -1,78 +1,32 @@
-import { ecb } from '@noble/ciphers/aes.js';
-
-/**
- * 随机生成32位的字符串
- * @returns {string}
- */
-const generateRandomString = (): string => {
-  const array = new Uint8Array(32);
-  crypto.getRandomValues(array);
-  return Array.from(array, b => b.toString(16).padStart(2, '0'))
-    .join('')
-    .slice(0, 32);
-};
+﻿import { sm2, sm4 } from 'sm-crypto';
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+const bytesToHex = (bytes: Uint8Array) => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+const hexToBytes = (hex: string) => Uint8Array.from(hex.match(/.{2}/g) ?? [], byte => Number.parseInt(byte, 16));
+const bytesToBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const base64ToBytes = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 
-const bytesToBase64 = (bytes: Uint8Array): string => {
-  let binary = '';
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte);
-  }
-  return btoa(binary);
-};
+/** 使用 SM2 C1C3C2 公钥加密，并以 Base64 输出给后端 Hutool。 */
+export function encryptSm2(message: string, publicKey: string) {
+  const cipherHex = sm2.doEncrypt(message, publicKey, 1);
+  return bytesToBase64(hexToBytes(`04${cipherHex}`));
+}
 
-const base64ToBytes = (str: string): Uint8Array => {
-  const binary = atob(str);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
-};
+/** 生成随机 SM4 密钥，并保持 Hutool 字符串密钥格式。 */
+export function generateSm4Key() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, byte => String.fromCharCode(33 + (byte % 90))).join('');
+}
 
-/**
- * 随机生成aes 密钥
- * @returns {Uint8Array}
- */
-export const generateAesKey = (): Uint8Array => {
-  return encoder.encode(generateRandomString());
-};
+/** 使用 SM4 ECB 与 PKCS7 填充加密，密文采用 Base64 编码。 */
+export function encryptWithSm4(message: string, key: string) {
+  const keyHex = bytesToHex(encoder.encode(key));
+  const cipherHex = sm4.encrypt(message, keyHex, { mode: 'ecb', output: 'string' });
+  return bytesToBase64(hexToBytes(cipherHex));
+}
 
-/**
- * 加密base64
- * @returns {string}
- */
-export const encryptBase64 = (bytes: Uint8Array): string => {
-  return bytesToBase64(bytes);
-};
-
-/**
- * 解密base64
- */
-export const decryptBase64 = (str: string): Uint8Array => {
-  return base64ToBytes(str);
-};
-
-/**
- * 使用密钥对数据进行加密 (AES/ECB/PKCS7Padding 与后端保持一致)
- * @param message
- * @param aesKey
- * @returns {string}
- */
-export const encryptWithAes = (message: string, aesKey: Uint8Array): string => {
-  const encrypted = ecb(aesKey).encrypt(encoder.encode(message));
-  return bytesToBase64(encrypted);
-};
-
-/**
- * 使用密钥对数据进行解密
- * @param message
- * @param aesKey
- * @returns {string}
- */
-export const decryptWithAes = (message: string, aesKey: Uint8Array): string => {
-  const decrypted = ecb(aesKey).decrypt(base64ToBytes(message));
-  return decoder.decode(decrypted);
-};
+/** 解密 SM4 ECB 与 PKCS7 填充的 Base64 密文。 */
+export function decryptWithSm4(message: string, key: string) {
+  const keyHex = bytesToHex(encoder.encode(key));
+  return sm4.decrypt(bytesToHex(base64ToBytes(message)), keyHex, { mode: 'ecb' });
+}

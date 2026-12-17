@@ -1,4 +1,4 @@
-import type { LoadingInstance } from 'element-plus';
+﻿import type { LoadingInstance } from 'element-plus';
 import axiosModule from 'axios';
 import { HttpStatus } from '@/enums/RespEnum';
 import { getLanguage } from '@/lang';
@@ -6,9 +6,8 @@ import cache from '@/plugins/cache';
 import router from '@/router';
 import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
-import { decryptBase64, decryptWithAes, encryptBase64, encryptWithAes, generateAesKey } from '@/utils/crypto';
+import { decryptWithSm4, encryptSm2, encryptWithSm4, generateSm4Key } from '@/utils/crypto';
 import { errorCode } from '@/utils/errorCode';
-import { decrypt, encrypt } from '@/utils/jsencrypt';
 import { blobValidate, tansParams } from '@/utils/ruoyi';
 import { saveBlob } from '@/utils/save';
 
@@ -16,6 +15,7 @@ import { saveBlob } from '@/utils/save';
 const axios = axiosModule as any;
 
 const encryptHeader = 'encrypt-key';
+type EncryptedRequestConfig = Record<string, any> & { __sm4Key?: string };
 let downloadLoadingInstance: LoadingInstance | undefined;
 // 是否显示重新登录
 export const isRelogin = { show: false };
@@ -155,13 +155,14 @@ service.interceptors.request.use(
     if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
       // 当开启参数加密
       if (isEncrypt && (config.method === 'post' || config.method === 'put')) {
-        // 生成一个 AES 密钥
-        const aesKey = generateAesKey();
-        config.headers[encryptHeader] = encrypt(encryptBase64(aesKey));
+        // 生成一个 SM4 密钥
+        const sm4Key = generateSm4Key();
+        (config as EncryptedRequestConfig).__sm4Key = sm4Key;
+        config.headers[encryptHeader] = encryptSm2(sm4Key, import.meta.env.VITE_APP_SM2_PUBLIC_KEY);
         config.data =
           typeof config.data === 'object'
-            ? encryptWithAes(JSON.stringify(config.data), aesKey)
-            : encryptWithAes(config.data, aesKey);
+            ? encryptWithSm4(JSON.stringify(config.data), sm4Key)
+            : encryptWithSm4(config.data, sm4Key);
       }
     }
     // FormData数据去请求头Content-Type
@@ -179,19 +180,14 @@ service.interceptors.request.use(
 service.interceptors.response.use(
   (res: any) => {
     if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
-      // 加密后的 AES 秘钥
-      const keyStr = res.headers[encryptHeader];
-      // 加密
-      if (keyStr != null && keyStr != '') {
+      const requestConfig = res.config as EncryptedRequestConfig;
+      const sm4Key = requestConfig.__sm4Key;
+      if (sm4Key) {
         const data = res.data;
-        // 请求体 AES 解密
-        const base64Str = decrypt(keyStr);
-        // base64 解码 得到请求头的 AES 秘钥
-        const aesKey = decryptBase64(base64Str.toString());
-        // aesKey 解码 data
-        const decryptData = decryptWithAes(data, aesKey);
+        const decryptData = decryptWithSm4(data, sm4Key);
         // 将结果 (得到的是 JSON 字符串) 转为 JSON
         res.data = JSON.parse(decryptData);
+        delete requestConfig.__sm4Key;
       }
     }
     // 未设置状态码则默认成功状态
@@ -249,6 +245,7 @@ service.interceptors.response.use(
     }
   },
   async (error: any) => {
+    delete (error.config as EncryptedRequestConfig | undefined)?.__sm4Key;
     const message = (await extractErrorMessage(error)) || errorCode['default'];
     if (error.config?.showError !== false) ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
     error.isHandled = error.config?.showError !== false;
