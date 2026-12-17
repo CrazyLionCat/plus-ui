@@ -4,9 +4,8 @@ import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 import { useAppStore } from '@/stores/appStore';
 import { useTagsViewStore } from '@/stores/tagsViewStore';
 import { getToken, removeToken } from '@/utils/auth';
-import { decryptBase64, decryptWithAes, encryptBase64, encryptWithAes, generateAesKey } from '@/utils/crypto';
+import { decryptWithSm4, encryptSm2, encryptWithSm4, generateSm4Key } from '@/utils/crypto';
 import { appEnv } from '@/utils/env';
-import { decrypt, encrypt } from '@/utils/jsencrypt';
 import { tansParams } from '@/utils/ruoyi';
 
 const SUCCESS = 200;
@@ -15,6 +14,8 @@ const SERVER_ERROR = 500;
 const encryptHeader = 'encrypt-key';
 const repeatSubmitStorageKey = 'sessionObj';
 const repeatSubmitInterval = 500;
+
+type EncryptedRequestConfig = RequestConfig & { __sm4Key?: string };
 
 export interface RequestConfig<D = unknown> extends AxiosRequestConfig<D> {
   headers?: AxiosRequestConfig<D>['headers'] & {
@@ -142,13 +143,14 @@ service.interceptors.request.use(config => {
   }
 
   if (appEnv.encryptEnabled && isEncrypt && (config.method === 'post' || config.method === 'put')) {
-    const aesKey = generateAesKey();
-    const encryptedKey = encrypt(encryptBase64(aesKey));
+    const sm4Key = generateSm4Key();
+    (config as EncryptedRequestConfig).__sm4Key = sm4Key;
+    const encryptedKey = encryptSm2(sm4Key, appEnv.sm2PublicKey);
     if (encryptedKey) {
       config.headers.set(encryptHeader, encryptedKey);
     }
     const data = typeof config.data === 'object' ? JSON.stringify(config.data) : String(config.data ?? '');
-    config.data = encryptWithAes(data, aesKey);
+    config.data = encryptWithSm4(data, sm4Key);
   }
 
   if (config.data instanceof FormData) {
@@ -197,13 +199,11 @@ async function getErrorMessage(error: AxiosError) {
 
 service.interceptors.response.use(
   response => {
-    const keyStr = response.headers[encryptHeader];
-    if (appEnv.encryptEnabled && keyStr) {
-      const base64Str = decrypt(keyStr);
-      if (base64Str) {
-        const aesKey = decryptBase64(base64Str);
-        response.data = JSON.parse(decryptWithAes(response.data, aesKey));
-      }
+    const requestConfig = response.config as EncryptedRequestConfig;
+    const sm4Key = requestConfig.__sm4Key;
+    if (appEnv.encryptEnabled && sm4Key) {
+      response.data = JSON.parse(decryptWithSm4(response.data, sm4Key));
+      delete requestConfig.__sm4Key;
     }
 
     if (response.request.responseType === 'blob' || response.request.responseType === 'arraybuffer') {
@@ -226,6 +226,7 @@ service.interceptors.response.use(
     return response.data;
   },
   async error => {
+    delete (error.config as EncryptedRequestConfig | undefined)?.__sm4Key;
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       showReloginConfirm();
       return Promise.reject(createHandledError('无效的会话，或者会话已过期，请重新登录。'));
