@@ -182,12 +182,20 @@ service.interceptors.response.use(
     if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
       const requestConfig = res.config as EncryptedRequestConfig;
       const sm4Key = requestConfig.__sm4Key;
-      if (sm4Key) {
-        const data = res.data;
-        const decryptData = decryptWithSm4(data, sm4Key);
-        // 将结果 (得到的是 JSON 字符串) 转为 JSON
-        res.data = JSON.parse(decryptData);
-        delete requestConfig.__sm4Key;
+      delete requestConfig.__sm4Key;
+      const payload = res.data;
+      // SM4 密文为 Base64 字符串，解码后长度必须是 16 字节的整数倍。
+      if (
+        sm4Key &&
+        typeof payload === 'string' &&
+        payload.length >= 24 &&
+        payload.length % 4 === 0 &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(payload)
+      ) {
+        const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+        if (((payload.length / 4) * 3 - padding) % 16 === 0) {
+          res.data = JSON.parse(decryptWithSm4(payload, sm4Key));
+        }
       }
     }
     // 未设置状态码则默认成功状态
