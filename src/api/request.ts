@@ -201,9 +201,21 @@ service.interceptors.response.use(
   response => {
     const requestConfig = response.config as EncryptedRequestConfig;
     const sm4Key = requestConfig.__sm4Key;
-    if (appEnv.encryptEnabled && sm4Key) {
-      response.data = JSON.parse(decryptWithSm4(response.data, sm4Key));
-      delete requestConfig.__sm4Key;
+    delete requestConfig.__sm4Key;
+    const payload = response.data;
+    // SM4 密文为 Base64 字符串，解码后长度必须是 16 字节的整数倍。
+    if (
+      appEnv.encryptEnabled &&
+      sm4Key &&
+      typeof payload === 'string' &&
+      payload.length >= 24 &&
+      payload.length % 4 === 0 &&
+      /^[A-Za-z0-9+/]+={0,2}$/.test(payload)
+    ) {
+      const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
+      if (((payload.length / 4) * 3 - padding) % 16 === 0) {
+        response.data = JSON.parse(decryptWithSm4(payload, sm4Key));
+      }
     }
 
     if (response.request.responseType === 'blob' || response.request.responseType === 'arraybuffer') {
