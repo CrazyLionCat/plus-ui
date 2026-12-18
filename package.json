@@ -26,6 +26,7 @@
     "@iconify-icons/logos": "^2.0.8",
     "@iconify-icons/simple-icons": "^2.0.13",
     "@iconify/vue": "^5.0.4",
+    "@stablelib/gcm": "2.0.1",
     "@vueuse/core": "15.0.0",
     "@wangeditor-next/editor": "6.5.1",
     "@wangeditor-next/editor-for-vue": "6.5.1",

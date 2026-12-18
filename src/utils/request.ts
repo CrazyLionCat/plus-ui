@@ -1,4 +1,4 @@
-﻿import type { LoadingInstance } from 'element-plus';
+import type { LoadingInstance } from 'element-plus';
 import axiosModule from 'axios';
 import { HttpStatus } from '@/enums/RespEnum';
 import { getLanguage } from '@/lang';
@@ -6,7 +6,7 @@ import cache from '@/plugins/cache';
 import router from '@/router';
 import { useUserStore } from '@/store/modules/user';
 import { getToken } from '@/utils/auth';
-import { decryptWithSm4, encryptSm2, encryptWithSm4, generateSm4Key } from '@/utils/crypto';
+import { checkPublicKey, seal, submitDigest, unpack } from '@/utils/crypto';
 import { errorCode } from '@/utils/errorCode';
 import { blobValidate, tansParams } from '@/utils/ruoyi';
 import { saveBlob } from '@/utils/save';
@@ -15,7 +15,7 @@ import { saveBlob } from '@/utils/save';
 const axios = axiosModule as any;
 
 const encryptHeader = 'encrypt-key';
-type EncryptedRequestConfig = Record<string, any> & { __sm4Key?: string };
+if (import.meta.env.VITE_APP_ENCRYPT === 'true') checkPublicKey(import.meta.env.VITE_APP_SM2_PUBLIC_KEY);
 let downloadLoadingInstance: LoadingInstance | undefined;
 // 是否显示重新登录
 export const isRelogin = { show: false };
@@ -116,7 +116,9 @@ service.interceptors.request.use(
     // 是否需要防止数据重复提交
     const isRepeatSubmit = config.headers?.repeatSubmit === false;
     // 是否需要加密
-    const isEncrypt = config.headers?.isEncrypt === 'true';
+    const isEncrypt = String(config.headers.get('isEncrypt')) === 'true';
+    const isDecrypt = String(config.headers.get('isDecrypt')) === 'true';
+    config.headers.delete('isDecrypt');
 
     if (getToken() && !isToken) {
       config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
@@ -131,8 +133,8 @@ service.interceptors.request.use(
 
     if (!isRepeatSubmit && (config.method === 'post' || config.method === 'put')) {
       const requestObj = {
-        url: config.url,
-        data: typeof config.data === 'object' ? JSON.stringify(config.data) : config.data,
+        url: '',
+        data: submitDigest(config.url || '', config.data instanceof FormData ? '' : config.data),
         time: new Date().getTime()
       };
       const sessionObj = cache.session.getJSON('sessionObj');
@@ -152,20 +154,20 @@ service.interceptors.request.use(
         }
       }
     }
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
-      // 当开启参数加密
-      if (isEncrypt && (config.method === 'post' || config.method === 'put')) {
-        // 生成一个 SM4 密钥
-        const sm4Key = generateSm4Key();
-        (config as EncryptedRequestConfig).__sm4Key = sm4Key;
-        config.headers[encryptHeader] = encryptSm2(sm4Key, import.meta.env.VITE_APP_SM2_PUBLIC_KEY);
-        config.data =
-          typeof config.data === 'object'
-            ? encryptWithSm4(JSON.stringify(config.data), sm4Key)
-            : encryptWithSm4(config.data, sm4Key);
-      }
+    if (import.meta.env.VITE_APP_ENCRYPT === 'true' && (isEncrypt || isDecrypt) && ['get', 'post', 'put'].includes(config.method || '')) {
+      const url = new URL(service.getUri(config), window.location.href);
+      const base = new URL(config.baseURL || '/', window.location.href).pathname.replace(/\/$/, '');
+      const target = url.pathname.slice(base.length) + url.search;
+      const data = typeof config.data === 'object' ? JSON.stringify(config.data) : String(config.data ?? '');
+      const packet = seal(config.method!, target, data, import.meta.env.VITE_APP_SM2_PUBLIC_KEY, isEncrypt);
+      config.headers[encryptHeader] = packet.header;
+      if (config.method !== 'get') {
+      if (!isEncrypt) config.headers.set('X-Body-Mode', 'plain');
+      config.transformRequest = [(value: string) => value];
+      config.data = packet.body;
     }
-    // FormData数据去请求头Content-Type
+      if (isDecrypt) Object.defineProperty(config, 'openPacket', { value: packet.open, configurable: true });
+    }
     if (config.data instanceof FormData) {
       delete config.headers['Content-Type'];
     }
@@ -179,26 +181,7 @@ service.interceptors.request.use(
 // 响应拦截器
 service.interceptors.response.use(
   (res: any) => {
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true') {
-      const requestConfig = res.config as EncryptedRequestConfig;
-      const sm4Key = requestConfig.__sm4Key;
-      delete requestConfig.__sm4Key;
-      const payload = res.data;
-      // SM4 密文为 Base64 字符串，解码后长度必须是 16 字节的整数倍。
-      if (
-        sm4Key &&
-        typeof payload === 'string' &&
-        payload.length >= 24 &&
-        payload.length % 4 === 0 &&
-        /^[A-Za-z0-9+/]+={0,2}$/.test(payload)
-      ) {
-        const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
-        if (((payload.length / 4) * 3 - padding) % 16 === 0) {
-          res.data = JSON.parse(decryptWithSm4(payload, sm4Key));
-        }
-      }
-    }
-    // 未设置状态码则默认成功状态
+    unpack(res);
     const code = res.data.code || HttpStatus.SUCCESS;
     // 获取错误信息
     const msg = res.data.msg || errorCode[code] || errorCode['default'];
@@ -253,7 +236,7 @@ service.interceptors.response.use(
     }
   },
   async (error: any) => {
-    delete (error.config as EncryptedRequestConfig | undefined)?.__sm4Key;
+    unpack(error.response ?? { config: error.config });
     const message = (await extractErrorMessage(error)) || errorCode['default'];
     if (error.config?.showError !== false) ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
     error.isHandled = error.config?.showError !== false;
