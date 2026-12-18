@@ -20,6 +20,9 @@ importers:
       '@iconify/react':
         specifier: ^6.0.3
         version: 6.0.3(react@19.3.1)
+      '@stablelib/gcm':
+        specifier: 2.0.1
+        version: 2.0.1
       '@tanstack/react-query':
         specifier: ^5.104.5
         version: 5.104.5(@types/react@19.3.0)(react@19.3.1)
@@ -2015,6 +2018,30 @@ packages:
 
   '@sinclair/typebox@0.27.12':
     resolution: {integrity: sha512-hhyNJ+nbR6ZR7pToHvllEFun9TL0sbL+tk/ON75lo+Xas054uez98qRbsuNt7MBCyZKK4+8Yli/OAGZhmfBZ/g==}
+
+  '@stablelib/aead@2.0.0':
+    resolution: {integrity: sha512-U/RMANRxbT/ahIpYsPSiFwDFNjADHdnCFfmo09MO1ai2XmerPAOPtMl0qmX7XVvygnACC6ijKDyHBoT2rGyElg==}
+
+  '@stablelib/binary@2.0.1':
+    resolution: {integrity: sha512-U9iAO8lXgEDONsA0zPPSgcf3HUBNAqHiJmSHgZz62OvC3Hi2Bhc5kTnQ3S1/L+sthDTHtCMhcEiklmIly6uQ3w==}
+
+  '@stablelib/blockcipher@2.0.0':
+    resolution: {integrity: sha512-c0iMTah5a5KxeqVyf6ejpaRkYanODvGaQn8wgvLLAnY23fHZMjhR6ycQVvasW2nIzAmc+faetpRORJqAfaE/yw==}
+
+  '@stablelib/constant-time@2.0.1':
+    resolution: {integrity: sha512-0NWPogffRm+UWBH0+iM5otZmNrVe5OHFIvyoNIVankMAYOQzMwcdVALOVPrB5Ho0dST+Oc3H8/hPh65Z8R/uew==}
+
+  '@stablelib/ctr@2.0.1':
+    resolution: {integrity: sha512-lV5klc4348B21/kw2O88RivMDFCryaprHtzxk6wk+eS3X2ZiPDzKpsKCSOLcklDDynueGKgdxFDkf3L8YFCmPg==}
+
+  '@stablelib/gcm@2.0.1':
+    resolution: {integrity: sha512-M5el8454c3Yy7NTQtDovonFl+e9b7vaNksYfJJErL3fFUGs7AsWF3rSSYSokrbtY3t00ywv+w4WjYh0kcaez/Q==}
+
+  '@stablelib/int@2.0.1':
+    resolution: {integrity: sha512-Ht63fQp3wz/F8U4AlXEPb7hfJOIILs8Lq55jgtD7KueWtyjhVuzcsGLSTAWtZs3XJDZYdF1WcSKn+kBtbzupww==}
+
+  '@stablelib/wipe@2.0.1':
+    resolution: {integrity: sha512-1eU2K9EgOcV4qc9jcP6G72xxZxEm5PfeI5H55l08W95b4oRJaqhmlWRc4xZAm6IVSKhVNxMi66V67hCzzuMTAg==}
 
   '@stagewise/toolbar@0.6.2':
     resolution: {integrity: sha512-WN7PWaOT6YQKjJYL4/85V5UU0eZEws+/UBT/J4wJOEbFxoluLuchqh7xVTmUZTtw0q0xpzlgX8Vb0kAZf/pjmw==}
@@ -10050,6 +10077,34 @@ snapshots:
     optional: true
 
   '@sinclair/typebox@0.27.12': {}
+
+  '@stablelib/aead@2.0.0': {}
+
+  '@stablelib/binary@2.0.1':
+    dependencies:
+      '@stablelib/int': 2.0.1
+
+  '@stablelib/blockcipher@2.0.0': {}
+
+  '@stablelib/constant-time@2.0.1': {}
+
+  '@stablelib/ctr@2.0.1':
+    dependencies:
+      '@stablelib/blockcipher': 2.0.0
+      '@stablelib/wipe': 2.0.1
+
+  '@stablelib/gcm@2.0.1':
+    dependencies:
+      '@stablelib/aead': 2.0.0
+      '@stablelib/binary': 2.0.1
+      '@stablelib/blockcipher': 2.0.0
+      '@stablelib/constant-time': 2.0.1
+      '@stablelib/ctr': 2.0.1
+      '@stablelib/wipe': 2.0.1
+
+  '@stablelib/int@2.0.1': {}
+
+  '@stablelib/wipe@2.0.1': {}
 
   '@stagewise/toolbar@0.6.2': {}
 

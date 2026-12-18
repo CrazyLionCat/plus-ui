@@ -1,10 +1,10 @@
-﻿import { history } from '@umijs/max';
+import { history } from '@umijs/max';
 import { message, Modal } from 'antd';
 import axios, { type AxiosError, type AxiosRequestConfig } from 'axios';
 import { useAppStore } from '@/stores/appStore';
 import { useTagsViewStore } from '@/stores/tagsViewStore';
 import { getToken, removeToken } from '@/utils/auth';
-import { decryptWithSm4, encryptSm2, encryptWithSm4, generateSm4Key } from '@/utils/crypto';
+import { checkPublicKey, seal, submitDigest, unpack } from '@/utils/crypto';
 import { appEnv } from '@/utils/env';
 import { tansParams } from '@/utils/ruoyi';
 
@@ -12,14 +12,15 @@ const SUCCESS = 200;
 const WARN = 601;
 const SERVER_ERROR = 500;
 const encryptHeader = 'encrypt-key';
+if (appEnv.encryptEnabled) checkPublicKey(appEnv.sm2PublicKey);
 const repeatSubmitStorageKey = 'sessionObj';
 const repeatSubmitInterval = 500;
 
-type EncryptedRequestConfig = RequestConfig & { __sm4Key?: string };
 
 export interface RequestConfig<D = unknown> extends AxiosRequestConfig<D> {
   headers?: AxiosRequestConfig<D>['headers'] & {
     isToken?: false;
+    isDecrypt?: boolean | 'true' | 'false';
     isEncrypt?: 'true' | 'false' | boolean;
     repeatSubmit?: false;
   };
@@ -72,13 +73,6 @@ function showReloginConfirm() {
   });
 }
 
-function stableDataString(data: unknown) {
-  if (data instanceof FormData) return '';
-  if (typeof data === 'string') return data;
-  if (typeof data === 'undefined' || data === null) return '';
-  if (typeof data === 'object') return JSON.stringify(data);
-  return String(data);
-}
 
 function getSessionSubmitRecord() {
   try {
@@ -111,6 +105,8 @@ service.interceptors.request.use(config => {
 
   const isToken = config.headers.get('isToken') === false;
   const isEncrypt = config.headers.get('isEncrypt') === 'true' || config.headers.get('isEncrypt') === true;
+  const isDecrypt = String(config.headers.get('isDecrypt')) === 'true';
+  config.headers.delete('isDecrypt');
   const isRepeatSubmitDisabled = config.headers.get('repeatSubmit') === false;
 
   if (getToken() && !isToken) {
@@ -126,8 +122,8 @@ service.interceptors.request.use(config => {
 
   if (!isRepeatSubmitDisabled && (config.method === 'post' || config.method === 'put')) {
     const requestObj = {
-      url: config.url,
-      data: stableDataString(config.data),
+      url: '',
+      data: submitDigest(config.url || '', config.data instanceof FormData ? '' : config.data),
       time: Date.now()
     };
     const sessionObj = getSessionSubmitRecord();
@@ -142,17 +138,20 @@ service.interceptors.request.use(config => {
     setSessionSubmitRecord(requestObj);
   }
 
-  if (appEnv.encryptEnabled && isEncrypt && (config.method === 'post' || config.method === 'put')) {
-    const sm4Key = generateSm4Key();
-    (config as EncryptedRequestConfig).__sm4Key = sm4Key;
-    const encryptedKey = encryptSm2(sm4Key, appEnv.sm2PublicKey);
-    if (encryptedKey) {
-      config.headers.set(encryptHeader, encryptedKey);
-    }
+  if (appEnv.encryptEnabled && (isEncrypt || isDecrypt) && ['get', 'post', 'put'].includes(config.method || '')) {
+    const url = new URL(service.getUri(config), window.location.href);
+    const base = new URL(config.baseURL || '/', window.location.href).pathname.replace(/\/$/, '');
+    const target = url.pathname.slice(base.length) + url.search;
     const data = typeof config.data === 'object' ? JSON.stringify(config.data) : String(config.data ?? '');
-    config.data = encryptWithSm4(data, sm4Key);
+    const packet = seal(config.method!, target, data, appEnv.sm2PublicKey, isEncrypt);
+    config.headers[encryptHeader] = packet.header;
+    if (config.method !== 'get') {
+      if (!isEncrypt) config.headers.set('X-Body-Mode', 'plain');
+      config.transformRequest = [(value: string) => value];
+      config.data = packet.body;
+    }
+    if (isDecrypt) Object.defineProperty(config, 'openPacket', { value: packet.open, configurable: true });
   }
-
   if (config.data instanceof FormData) {
     config.headers.delete('Content-Type');
   }
@@ -199,25 +198,7 @@ async function getErrorMessage(error: AxiosError) {
 
 service.interceptors.response.use(
   response => {
-    const requestConfig = response.config as EncryptedRequestConfig;
-    const sm4Key = requestConfig.__sm4Key;
-    delete requestConfig.__sm4Key;
-    const payload = response.data;
-    // SM4 密文为 Base64 字符串，解码后长度必须是 16 字节的整数倍。
-    if (
-      appEnv.encryptEnabled &&
-      sm4Key &&
-      typeof payload === 'string' &&
-      payload.length >= 24 &&
-      payload.length % 4 === 0 &&
-      /^[A-Za-z0-9+/]+={0,2}$/.test(payload)
-    ) {
-      const padding = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0;
-      if (((payload.length / 4) * 3 - padding) % 16 === 0) {
-        response.data = JSON.parse(decryptWithSm4(payload, sm4Key));
-      }
-    }
-
+    unpack(response);
     if (response.request.responseType === 'blob' || response.request.responseType === 'arraybuffer') {
       return response.data;
     }
@@ -238,7 +219,7 @@ service.interceptors.response.use(
     return response.data;
   },
   async error => {
-    delete (error.config as EncryptedRequestConfig | undefined)?.__sm4Key;
+    unpack(error.response ?? { config: error.config });
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       showReloginConfirm();
       return Promise.reject(createHandledError('无效的会话，或者会话已过期，请重新登录。'));
