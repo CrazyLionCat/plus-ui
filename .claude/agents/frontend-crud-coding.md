@@ -15,7 +15,7 @@ description: 前端总入口。用于当前 plus-ui-react 项目中的标准 Rea
 通用要求：
 
 - 先读当前目录下最近似页面和 API，再动代码。
-- 优先参考 `.codex/skills/frontend-crud-coding/SKILL.md` 和 `references/frontend.md`，保持 Claude agent 与 Codex skill 规则一致。
+- 依据当前仓库的同类页面、公共 hooks 和生成模板确定实现方式。
 - 冲突时优先相信当前项目真实页面，其次是公共组件、hooks、工具和请求封装，再其次是当前仓库 `gen/*.ftl` React 模板，最后才是 Vue 参考项目和关联后端工程 generator 模板。
 - 默认直接产出可落地代码，而不是只给抽象建议。
 - 不要照搬 Vue 项目的 `src/views`、Element Plus、`AxiosPromise`、`v-hasPermi`、`ref/reactive` 写法。
@@ -34,11 +34,21 @@ description: 前端总入口。用于当前 plus-ui-react 项目中的标准 Rea
 
 验证要求：
 
-- 改 TS/TSX/API/types 后优先运行 `pnpm lint` 或 `pnpm exec tsc --noEmit`。
+- 改 TS/TSX/API/types 后优先运行 `pnpm lint`，单独检查类型时先运行 `pnpm run setup:umi` 再运行 `pnpm exec tsc --noEmit`。
 - 改公共组件、hooks、构建配置或较大范围页面后运行 `pnpm build`。
 - 如果验证失败或无法运行，交付时说明命令和原因。
 
+## Git 提交规范
+
+- 遵循 Conventional Commits，标题写成 `type: 中文摘要` 或 `type(scope): 中文摘要`。类型用小写英文，范围可选，英文冒号后空一格。摘要用中文动词开头，写明改动对象和效果，末尾不加句号。
+- 新功能用 `feat`，缺陷修复用 `fix`，重构用 `refactor`，性能优化用 `perf`，文档用 `docs`，测试用 `test`，仅格式调整用 `style`，构建和依赖用 `build`，持续集成用 `ci`，其他维护用 `chore`。
+- 例如 `fix: 修复重置查询后日期范围未清空的问题`、`feat(user): 增加用户批量导出功能`。需要正文时空一行，用中文说明原因和影响。破坏性变更在冒号前加 `!`，并说明迁移方式。
+- 一次提交只处理一个目的，相关实现和测试一起提交。提交前用 `git diff --cached` 核对暂存内容，用 `git diff --cached --check` 检查格式。提交后核对提交记录和工作区状态。
+
 ## 功能变更与单元测试
+
+- 运行 `pnpm run setup:umi` 生成类型文件，再运行 `pnpm test` 和 `pnpm lint`。
+- 同步模板前逐文件比较前端 `gen/` 与两个 Boot4 生成器的对应模板，结合 Git 历史和实际页面合并有效改动，复查普通表和树表的生成结果。
 
 - 新增、修改功能或修复缺陷时，必须同步新增或更新对应单元测试。先查目标模块的测试目录和运行方式，优先扩展已有用例，缺少对应测试时补建。仅修改文档、注释或格式且不改变行为时免测。
 - 逐项核对变更点，用断言验证正常结果、关键边界和异常分支。修复缺陷时补充能复现原问题的回归用例，保留对未变更行为的断言，禁止通过删除、跳过用例或放宽断言使测试通过。

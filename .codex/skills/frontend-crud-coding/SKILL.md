@@ -7,6 +7,21 @@ description: 在当前 plus-ui-react 前端项目中按真实 React + TypeScript
 
 先对齐当前 React 项目里的真实实现，再参考项目内置 `gen/` 代码生成模板。Vue 版本 skill 和关联后端工程的代码生成器模板只用于理解字段、权限、任务分型和迁移意图。不要直接套 Vue 3、Element Plus、AxiosPromise 或 `src/views` 规则；要落成当前仓库的 `src/pages`、`src/api`、ProTable、ModalForm、权限、导出和公共工具方式。
 
+## 工具选择与模板同步
+
+- 在目标仓库运行 `git status --short`、`git diff` 和 `git diff --cached`，区分已有改动。用 `rg --files` 定位文件，再用 `rg -n` 限定模块查定义、调用和测试。优先用 `apply_patch` 或等价的小范围编辑，保留用户改动和原有格式。
+- 请求用 `@/api/request`，分页用 `toPageQuery` 和 `toTableData`，导出用 `useTableExport`。
+- 同步模板时，按技术栈逐文件比较前端 `gen/` 和两个 Boot4 仓库 `ruoyi-modules/ruoyi-gen/src/main/resources/fm/` 下对应的 vue 或 react 目录。用 `git log -p --` 跟踪具体文件，结合真实页面和接口判断有效变化。保留双方独有功能，按任务范围合并，避免按日期整目录覆盖。
+- 用 `git diff --no-index --ignore-cr-at-eol` 复查对应模板，核对普通表、树表的字段、权限、导出和按钮。生成逻辑变化时渲染样例并对生成代码做类型检查和 lint。缺失的仓库或未验证的分支要说明。
+- 交付前检查 `git diff --check`、实际差异和未跟踪文件，说明验证结果及剩余改动。
+
+## Git 提交规范
+
+- 遵循 Conventional Commits，标题写成 `type: 中文摘要` 或 `type(scope): 中文摘要`。类型用小写英文，范围可选，英文冒号后空一格。摘要用中文动词开头，写明改动对象和效果，末尾不加句号。
+- 新功能用 `feat`，缺陷修复用 `fix`，重构用 `refactor`，性能优化用 `perf`，文档用 `docs`，测试用 `test`，仅格式调整用 `style`，构建和依赖用 `build`，持续集成用 `ci`，其他维护用 `chore`。
+- 例如 `fix: 修复重置查询后日期范围未清空的问题`、`feat(user): 增加用户批量导出功能`。需要正文时空一行，用中文说明原因和影响。破坏性变更在冒号前加 `!`，并说明迁移方式。
+- 一次提交只处理一个目的，相关实现和测试一起提交。提交前用 `git diff --cached` 核对暂存内容，用 `git diff --cached --check` 检查格式。提交后核对提交记录和工作区状态。
+
 ## 执行流程
 
 1. 判断任务类型：新增标准 CRUD、树表、已有页面增强、复杂业务页、只补 API/types。
