@@ -137,6 +137,7 @@
 
 ## 验证规则
 
+- 功能变更或缺陷修复必须补齐并运行对应单元测试，确认目标用例实际执行。类型检查、lint 和构建不能替代单元测试。
 - 只改文档、skill 或 `gen/*.ftl` 模板：至少运行 skill 基础校验或 `git diff --check`；如果模板改动依赖项目工具，优先再跑 `pnpm lint`。
 - 改前端 TS/TSX/API/types：优先运行 `pnpm exec tsc --noEmit` 或 `pnpm lint`。
 - 改页面、import、权限或较多文件：运行 `pnpm lint`。

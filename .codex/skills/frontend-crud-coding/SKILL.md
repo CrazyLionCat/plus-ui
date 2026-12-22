@@ -117,6 +117,12 @@ workflow 目录优先参考 `src/pages/workflow/*`。流程定义、流程实例
 
 模板内容必须生成当前 React 项目代码，并优先使用已有公共工具：`useDateRangeQuery`、`dictOptions`、`useTreeTableExpand`、`useTableSelection`、`useTableExport`、`confirmAction`、`toPageQuery`、`toTableData`、`handleTree`、`formatDateTimeFields`、`toDayjsFields`。不要把 Vue 模板、Element Plus 组件或 `src/views` 路径写入这些模板。
 
+## 功能变更与单元测试
+
+- 新增、修改功能或修复缺陷时，必须同步新增或更新对应单元测试。先查目标模块的测试目录和运行方式，优先扩展已有用例，缺少对应测试时补建。仅修改文档、注释或格式且不改变行为时免测。
+- 逐项核对变更点，用断言验证正常结果、关键边界和异常分支。修复缺陷时补充能复现原问题的回归用例，保留对未变更行为的断言，禁止通过删除、跳过用例或放宽断言使测试通过。
+- 交付前运行受影响的测试，确认目标用例实际执行并通过。说明覆盖的行为、执行命令和结果。若测试受阻或失败，列明原因和未验证范围，不得将编译成功或零用例执行视为通过。
+
 ## 输出要求
 
 使用本 skill 时，默认期望产出应满足：
@@ -131,6 +137,7 @@ workflow 目录优先参考 `src/pages/workflow/*`。流程定义、流程实例
 
 ## 快速检查清单
 
+- 每个功能变更点是否都有对应的单元测试断言，相关用例是否实际执行并通过。
 - API 是否从 `@/api/request` 引入 `request`。
 - `R`、`PageResult`、`PageQuery`、`BaseEntity` 是否来自 `@/api/types`。
 - API `params` 和 `data` 是否与后端方法一致。

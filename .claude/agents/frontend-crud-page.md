@@ -63,6 +63,10 @@ description: 前端标准 React CRUD 页面专家。用于当前 plus-ui-react �
 - 模板应输出当前项目公共工具写法：`useTableSelection`、`useTableExport`、`useDateRangeQuery`、`dictOptions`、`useTreeTableExpand`、`confirmAction`、`toPageQuery`、`toTableData`、`handleTree`。
 - 不把 Vue `src/views`、Element Plus、`AxiosPromise`、`v-hasPermi` 写入模板。
 
+## 单元测试
+
+新增、修改功能或修复缺陷时，必须同步新增或更新对应单元测试。按变更范围断言查询重置、表单校验和提交结果，修复缺陷时补回归用例。运行相关测试，确认目标用例实际执行并报告结果，受阻时说明原因和未验证范围。
+
 ## 自检
 
 - API 路径是否与后端一致。
