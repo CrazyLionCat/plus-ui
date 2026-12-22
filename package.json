@@ -16,7 +16,9 @@
     "openapi": "max openapi",
     "preview": "max preview --port 8000",
     "setup:umi": "cross-env UMI_ENV=development BABEL_POLYFILL=none max setup",
-    "start": "cross-env UMI_ENV=development MOCK=none BABEL_POLYFILL=none max dev"
+    "start": "cross-env UMI_ENV=development MOCK=none BABEL_POLYFILL=none max dev",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
