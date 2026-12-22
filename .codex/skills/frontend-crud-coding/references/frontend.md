@@ -140,6 +140,7 @@
 
 ## 验证规则
 
+- 功能变更或缺陷修复必须补齐并运行对应单元测试，确认目标用例实际执行。类型检查、lint 和构建不能替代单元测试。
 - 只改文档或 skill：运行 skill 基础校验即可。
 - 改前端 TS/Vue/API/types：优先运行 `pnpm exec vue-tsc --noEmit`。
 - 改页面模板、import、权限或较多文件：再运行 `pnpm lint`。
