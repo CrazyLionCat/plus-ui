@@ -110,7 +110,7 @@
         :data="roleList"
         @selection-change="handleSelectionChange"
       >
-        <el-table-column type="selection" width="55" align="center" />
+        <el-table-column type="selection" :selectable="isRoleEditable" width="55" align="center" />
         <el-table-column v-if="false" label="角色编号" prop="roleId" width="120" />
         <el-table-column label="角色名称" prop="roleName" :show-overflow-tooltip="true" width="150" />
         <el-table-column label="权限字符" prop="roleKey" :show-overflow-tooltip="true" width="200" />
@@ -118,6 +118,7 @@
         <el-table-column label="状态" align="center" width="100">
           <template #default="scope">
             <el-switch
+              :disabled="!scope.row.editable"
               v-model="scope.row.status"
               active-value="0"
               inactive-value="1"
@@ -134,7 +135,7 @@
         <el-table-column label="操作" fixed="right" align="center" width="192" class-name="table-actions">
           <template #default="scope">
             <div class="table-action-buttons is-icon">
-              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="修改" placement="top">
+              <el-tooltip v-if="scope.row.editable" content="修改" placement="top">
                 <el-button
                   data-action="edit"
                   v-hasPermi="['system:role:edit']"
@@ -144,7 +145,7 @@
                   @click="handleUpdate(scope.row)"
                 ></el-button>
               </el-tooltip>
-              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="删除" placement="top">
+              <el-tooltip v-if="scope.row.editable" content="删除" placement="top">
                 <el-button
                   data-action="danger"
                   v-hasPermi="['system:role:remove']"
@@ -154,7 +155,7 @@
                   @click="handleDelete(scope.row)"
                 ></el-button>
               </el-tooltip>
-              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配权限" placement="top">
+              <el-tooltip v-if="scope.row.editable" content="分配权限" placement="top">
                 <el-button
                   data-action="warn"
                   v-hasPermi="['system:role:edit']"
@@ -164,7 +165,7 @@
                   @click="handleDataScope(scope.row)"
                 ></el-button>
               </el-tooltip>
-              <el-tooltip v-if="scope.row.roleId !== 1761300000000000001" content="分配用户" placement="top">
+              <el-tooltip v-if="scope.row.editable" content="分配用户" placement="top">
                 <el-button
                   data-action="warn"
                   v-hasPermi="['system:role:edit']"
@@ -857,7 +858,10 @@ const { resetQuery } = useSearchReset({
     handleQuery();
   }
 });
-/**删除按钮操作 */
+
+const isRoleEditable = (row: RoleVO) => row.editable === true;
+
+/** 删除按钮操作 */
 const handleDelete = async (row?: Partial<RoleVO>) => {
   const roleids = row?.roleId || ids.value;
   await modal.confirm('是否确认删除角色编号为' + roleids + '数据项目');

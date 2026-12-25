@@ -15,6 +15,7 @@ export interface RoleDeptTree {
 }
 
 export interface RoleVO extends BaseEntity {
+  editable: boolean;
   roleId: string | number;
   roleName: string;
   roleKey: string;

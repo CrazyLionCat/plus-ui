@@ -170,7 +170,7 @@
             :data="userList"
             @selection-change="handleSelectionChange"
           >
-            <el-table-column type="selection" width="50" align="center" />
+            <el-table-column type="selection" :selectable="isUserEditable" width="50" align="center" />
             <el-table-column v-if="columns[0].visible" key="userId" label="用户编号" align="center" prop="userId" />
             <el-table-column
               v-if="columns[1].visible"
@@ -212,6 +212,7 @@
             <el-table-column v-if="columns[5].visible" key="status" label="状态" align="center">
               <template #default="scope">
                 <el-switch
+                  :disabled="!scope.row.editable"
                   v-model="scope.row.status"
                   active-value="0"
                   inactive-value="1"
@@ -229,7 +230,7 @@
             <el-table-column label="操作" fixed="right" align="center" width="192" class-name="table-actions">
               <template #default="scope">
                 <div class="table-action-buttons is-icon">
-                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="修改" placement="top">
+                  <el-tooltip v-if="scope.row.editable" content="修改" placement="top">
                     <el-button
                       data-action="edit"
                       v-hasPermi="['system:user:edit']"
@@ -239,7 +240,7 @@
                       @click="handleUpdate(scope.row)"
                     ></el-button>
                   </el-tooltip>
-                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="删除" placement="top">
+                  <el-tooltip v-if="scope.row.editable" content="删除" placement="top">
                     <el-button
                       data-action="danger"
                       v-hasPermi="['system:user:remove']"
@@ -250,7 +251,7 @@
                     ></el-button>
                   </el-tooltip>
 
-                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="重置密码" placement="top">
+                  <el-tooltip v-if="scope.row.editable" content="重置密码" placement="top">
                     <el-button
                       data-action="warn"
                       v-hasPermi="['system:user:resetPwd']"
@@ -261,7 +262,7 @@
                     ></el-button>
                   </el-tooltip>
 
-                  <el-tooltip v-if="scope.row.userId !== '1761100000000000001'" content="分配角色" placement="top">
+                  <el-tooltip v-if="scope.row.editable" content="分配角色" placement="top">
                     <el-button
                       data-action="warn"
                       v-hasPermi="['system:user:edit']"
@@ -611,6 +612,7 @@ const data = reactive<PageData<UserForm, UserQuery>>(initData);
 
 const { queryParams, form, rules } = toRefs<PageData<UserForm, UserQuery>>(data);
 const { ids, single, multiple, handleSelectionChange } = useTableSelection<UserVO>(item => item.userId);
+const isUserEditable = (row: UserVO) => row.editable === true;
 const { dialog, openDialog: openUserDialog, closeDialog: closeUserDialog, setTitle: setDialogTitle } = useDialogState();
 
 /** 查询用户列表 */

@@ -27,6 +27,7 @@ export interface UserQuery extends PageQuery {
  * 用户返回对象
  */
 export interface UserVO extends BaseEntity {
+  editable: boolean;
   userId: string | number;
   tenantId: string;
   deptId: number;
