@@ -173,7 +173,7 @@ export default function SystemRolePage() {
           checked={row.status === '0'}
           checkedChildren="启用"
           unCheckedChildren="停用"
-          disabled={!canEdit}
+          disabled={!canEdit || !row.editable}
           onChange={checked => handleStatusChange(row, checked)}
         />
       )
@@ -197,7 +197,7 @@ export default function SystemRolePage() {
       width: 160,
       fixed: 'right',
       render: (_, row) => {
-        if (String(row.roleId) === '1761300000000000001') return null;
+        if (!row.editable) return null;
         return (
           <RowActions
             actions={[
@@ -240,6 +240,7 @@ export default function SystemRolePage() {
         pagination={{ defaultPageSize: 10, showSizeChanger: true }}
         rowSelection={{
           selectedRowKeys: selectedIds,
+          getCheckboxProps: row => ({ disabled: !row.editable }),
           onChange: handleSelectionChange
         }}
         request={async params => {

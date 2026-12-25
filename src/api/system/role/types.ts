@@ -33,6 +33,7 @@ export interface RoleQuery extends PageQuery {
 }
 
 export interface RoleVO extends BaseEntity {
+  editable: boolean;
   roleId: string | number;
   roleName: string;
   roleKey: string;

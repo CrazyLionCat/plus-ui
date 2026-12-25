@@ -280,7 +280,7 @@ export default function SystemUserPage() {
           checked={row.status === '0'}
           checkedChildren="启用"
           unCheckedChildren="停用"
-          disabled={!canEdit}
+          disabled={!canEdit || !row.editable}
           onChange={checked => handleStatusChange(row, checked)}
         />
       )
@@ -304,7 +304,7 @@ export default function SystemUserPage() {
       width: 160,
       fixed: 'right',
       render: (_, row) => {
-        if (row.userId === '1761100000000000001') return null;
+        if (!row.editable) return null;
         return (
           <RowActions
             actions={[
@@ -359,6 +359,7 @@ export default function SystemUserPage() {
             pagination={{ defaultPageSize: 10, showSizeChanger: true }}
             rowSelection={{
               selectedRowKeys: selectedIds,
+              getCheckboxProps: row => ({ disabled: !row.editable }),
               onChange: handleSelectionChange
             }}
             request={async params => {

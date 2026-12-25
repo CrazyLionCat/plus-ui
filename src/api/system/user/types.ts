@@ -61,6 +61,7 @@ export interface UserQuery extends PageQuery {
 }
 
 export interface UserVO extends BaseEntity {
+  editable?: boolean;
   userId?: string | number;
   tenantId?: string;
   deptId?: number | string;
