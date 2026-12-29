@@ -107,6 +107,10 @@ service.interceptors.request.use(config => {
   const isEncrypt = config.headers.get('isEncrypt') === 'true' || config.headers.get('isEncrypt') === true;
   const isDecrypt = String(config.headers.get('isDecrypt')) === 'true';
   config.headers.delete('isDecrypt');
+  const usePacket = appEnv.encryptEnabled && (isEncrypt || isDecrypt);
+  if (usePacket && config.data instanceof FormData) {
+    throw new Error('加密接口仅支持 JSON 请求体，不支持 FormData');
+  }
   const isRepeatSubmitDisabled = config.headers.get('repeatSubmit') === false;
 
   if (getToken() && !isToken) {
@@ -138,11 +142,14 @@ service.interceptors.request.use(config => {
     setSessionSubmitRecord(requestObj);
   }
 
-  if (appEnv.encryptEnabled && (isEncrypt || isDecrypt) && ['get', 'post', 'put'].includes(config.method || '')) {
+  if (usePacket && ['get', 'post', 'put', 'delete', 'patch'].includes(config.method || '')) {
     const url = new URL(service.getUri(config), window.location.href);
     const base = new URL(config.baseURL || '/', window.location.href).pathname.replace(/\/$/, '');
-    const target = url.pathname.slice(base.length) + url.search;
-    const data = typeof config.data === 'object' ? JSON.stringify(config.data) : String(config.data ?? '');
+    if (base && url.pathname !== base && !url.pathname.startsWith(base + '/')) {
+      throw new Error('加密请求路径与基础路径不匹配');
+    }
+    const target = (url.pathname.slice(base.length) || '/') + url.search;
+    const data = config.data == null ? '' : typeof config.data === 'string' ? config.data : JSON.stringify(config.data);
     const packet = seal(config.method!, target, data, appEnv.sm2PublicKey, isEncrypt);
     config.headers[encryptHeader] = packet.header;
     if (config.method !== 'get') {
@@ -219,7 +226,11 @@ service.interceptors.response.use(
     return response.data;
   },
   async error => {
-    unpack(error.response ?? { config: error.config });
+    try {
+      unpack(error.response ?? { config: error.config });
+    } catch {
+      // 网关可能返回 HTML 或空响应，继续按原始错误处理。
+    }
     if (axios.isAxiosError(error) && error.response?.status === 401) {
       showReloginConfirm();
       return Promise.reject(createHandledError('无效的会话，或者会话已过期，请重新登录。'));
