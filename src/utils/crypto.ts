@@ -74,17 +74,21 @@ export function seal(method: string, target: string, data: string, publicKey: st
     const response = new GCM(new Sm4Block(reply));
     const plain = response.open(decode(vector), decode(cipher), encoder.encode('response\n' + context));
     if (!plain) throw new Error('Invalid response authentication');
-    return JSON.parse(new TextDecoder().decode(plain));
+    return plain.length === 0 ? null : JSON.parse(new TextDecoder().decode(plain));
   }
   return { body, header, open };
 }
 
-export function unpack(response: { config?: object; data?: unknown }) {
+export function unpack(response: { config?: object; data?: unknown; status?: number }) {
   const config = response.config as { openPacket?: (value: string) => unknown } | undefined;
   const open = config?.openPacket;
   delete config?.openPacket;
-  if (!open || !('data' in response)) return;
-  if ('status' in response && Number(response.status) >= 400 && typeof response.data === 'object') return;
+  if (!open) return;
+  if (response.status === 204 || response.status === 205) {
+    response.data = null;
+    return;
+  }
+  if (!('data' in response) || (Number(response.status) >= 400 && typeof response.data === 'object')) return;
   if (typeof response.data !== 'string' || !response.data) throw new Error('响应必须加密');
   response.data = open(response.data);
 }

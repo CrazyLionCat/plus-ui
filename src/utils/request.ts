@@ -118,7 +118,12 @@ service.interceptors.request.use(
     // 是否需要加密
     const isEncrypt = String(config.headers.get('isEncrypt')) === 'true';
     const isDecrypt = String(config.headers.get('isDecrypt')) === 'true';
+    config.headers.delete('isEncrypt');
     config.headers.delete('isDecrypt');
+    const usePacket = import.meta.env.VITE_APP_ENCRYPT === 'true' && (isEncrypt || isDecrypt);
+    if (usePacket && config.data instanceof FormData) {
+      throw new Error('加密接口仅支持 JSON 请求体，不支持 FormData');
+    }
 
     if (getToken() && !isToken) {
       config.headers['Authorization'] = 'Bearer ' + getToken(); // 让每个请求携带自定义token 请根据实际情况自行修改
@@ -154,18 +159,21 @@ service.interceptors.request.use(
         }
       }
     }
-    if (import.meta.env.VITE_APP_ENCRYPT === 'true' && (isEncrypt || isDecrypt) && ['get', 'post', 'put'].includes(config.method || '')) {
+    if (usePacket && ['get', 'post', 'put', 'delete', 'patch'].includes(config.method || '')) {
       const url = new URL(service.getUri(config), window.location.href);
       const base = new URL(config.baseURL || '/', window.location.href).pathname.replace(/\/$/, '');
-      const target = url.pathname.slice(base.length) + url.search;
-      const data = typeof config.data === 'object' ? JSON.stringify(config.data) : String(config.data ?? '');
+      if (base && url.pathname !== base && !url.pathname.startsWith(base + '/')) {
+        throw new Error('加密请求路径与基础路径不匹配');
+      }
+      const target = (url.pathname.slice(base.length) || '/') + url.search;
+      const data = config.data == null ? '' : typeof config.data === 'string' ? config.data : JSON.stringify(config.data);
       const packet = seal(config.method!, target, data, import.meta.env.VITE_APP_SM2_PUBLIC_KEY, isEncrypt);
       config.headers[encryptHeader] = packet.header;
       if (config.method !== 'get') {
-      if (!isEncrypt) config.headers.set('X-Body-Mode', 'plain');
-      config.transformRequest = [(value: string) => value];
-      config.data = packet.body;
-    }
+        if (!isEncrypt) config.headers.set('X-Body-Mode', 'plain');
+        config.transformRequest = [(value: string) => value];
+        config.data = packet.body;
+      }
       if (isDecrypt) Object.defineProperty(config, 'openPacket', { value: packet.open, configurable: true });
     }
     if (config.data instanceof FormData) {
@@ -182,9 +190,9 @@ service.interceptors.request.use(
 service.interceptors.response.use(
   (res: any) => {
     unpack(res);
-    const code = res.data.code || HttpStatus.SUCCESS;
+    const code = res.data?.code || HttpStatus.SUCCESS;
     // 获取错误信息
-    const msg = res.data.msg || errorCode[code] || errorCode['default'];
+    const msg = res.data?.msg || errorCode[code] || errorCode['default'];
     // 二进制数据则直接返回
     if (res.request.responseType === 'blob' || res.request.responseType === 'arraybuffer') {
       return res.data;
@@ -236,7 +244,11 @@ service.interceptors.response.use(
     }
   },
   async (error: any) => {
-    unpack(error.response ?? { config: error.config });
+    try {
+      unpack(error.response ?? { config: error.config });
+    } catch {
+      // 网关可能返回 HTML 或空响应，继续按原始错误处理。
+    }
     const message = (await extractErrorMessage(error)) || errorCode['default'];
     if (error.config?.showError !== false) ElMessage({ message: message, type: 'error', duration: 5 * 1000 });
     error.isHandled = error.config?.showError !== false;
