@@ -82,10 +82,8 @@
       >
         <el-table-column prop="menuName" label="菜单名称" :show-overflow-tooltip="true" width="220">
           <template #default="scope">
-            <div class="menu-name-cell">
-              <svg-icon v-if="isMenuIconVisible(scope.row.icon)" :icon-class="scope.row.icon" />
-              <span class="menu-name-text">{{ scope.row.menuName }}</span>
-            </div>
+            <svg-icon v-if="isMenuIconVisible(scope.row.icon)" class="menu-name-icon" :icon-class="scope.row.icon" />
+            {{ scope.row.menuName }}
           </template>
         </el-table-column>
         <el-table-column label="类型" width="100" align="center">
@@ -647,17 +645,8 @@ onMounted(() => {
 
 @include pageShell.table-crud-page;
 
-.data-table {
-  .menu-name-cell {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-
-  .menu-name-text {
-    min-width: 0;
-  }
+.menu-name-icon {
+  margin-right: 8px;
 }
 </style>
 
