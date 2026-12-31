@@ -103,10 +103,15 @@ const setLayout = () => {
   z-index: 999;
 }
 
+.main-container {
+  --app-navbar-height: 52px;
+  --app-tags-height: 41px;
+}
+
 .layout-header {
   position: relative;
   z-index: 9;
-  padding: 12px 12px 0;
+  padding: var(--app-space-base) var(--app-space-base) 0;
   // 遮住固定定位顶部留白，避免滚动内容透出；颜色由主题 token 统一控制
   background: var(--app-header-mask-bg);
 }
@@ -123,12 +128,12 @@ const setLayout = () => {
   position: fixed;
   top: 0;
   right: 0;
-  width: calc(100% - #{$base-sidebar-width} - 12px);
+  width: calc(100% - #{$base-sidebar-width} - var(--app-space-base));
   transition: width 0.28s;
 }
 
 .hideSidebar .fixed-header {
-  width: calc(100% - 70px);
+  width: calc(100% - 58px - var(--app-space-base));
 }
 
 .sidebarHide .fixed-header {

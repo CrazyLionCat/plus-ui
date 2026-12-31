@@ -118,7 +118,7 @@ const goTarget = (url: string) => {
 .home {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: var(--app-space-base);
 }
 
 .hero-panel,
@@ -209,7 +209,7 @@ const goTarget = (url: string) => {
 .content-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(300px, 0.85fr);
-  gap: 20px;
+  gap: var(--app-space-base);
 }
 
 .section-card {

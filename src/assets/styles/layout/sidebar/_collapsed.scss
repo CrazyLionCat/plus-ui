@@ -9,7 +9,7 @@
     }
 
     .main-container {
-      margin-left: 70px;
+      margin-left: calc(58px + var(--app-space-base));
     }
 
     .sidebar-shell {

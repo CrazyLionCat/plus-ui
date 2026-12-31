@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
 .tags-view-container {
   display: flex;
   align-items: center;
-  height: 41px;
+  height: var(--app-tags-height);
   width: 100%;
   border-top: 1px solid var(--app-navbar-border);
 
@@ -717,7 +717,7 @@ body.tags-fullscreen-mode .tags-view-container {
 
 .main-container.tags-fullscreen-mode .layout-header {
   gap: 0;
-  padding: 12px 12px 0;
+  padding: var(--app-space-base) var(--app-space-base) 0;
 }
 
 .main-container.tags-fullscreen-mode .layout-header.fixed-header {
@@ -732,7 +732,7 @@ body.tags-fullscreen-mode .tags-view-container {
 .main-container.tags-fullscreen-mode .app-main.with-fixed-header.with-tags-view {
   height: calc(100vh - var(--tags-fullscreen-header-height, 50px));
   min-height: calc(100vh - var(--tags-fullscreen-header-height, 50px)) !important;
-  padding-top: 12px !important;
+  padding-top: var(--app-space-base) !important;
   overflow: auto;
 }
 </style>

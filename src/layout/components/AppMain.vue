@@ -49,11 +49,12 @@ function addIframe() {
 
 <style lang="scss" scoped>
 .app-main {
-  min-height: 100vh;
+  --header-height: calc(var(--app-space-base) + var(--app-navbar-height));
+  min-height: calc(100vh - var(--header-height));
   width: 100%;
   position: relative;
   overflow: hidden;
-  padding: 12px;
+  padding: var(--app-space-base);
 
   &:fullscreen,
   &:-webkit-full-screen,
@@ -64,22 +65,13 @@ function addIframe() {
   }
 }
 
-.app-main:not(.with-fixed-header) {
-  min-height: calc(100vh - 64px);
-}
-
-.app-main.with-tags-view:not(.with-fixed-header) {
-  min-height: calc(100vh - 105px);
+.app-main.with-tags-view {
+  --header-height: calc(var(--app-space-base) + var(--app-navbar-height) + var(--app-tags-height));
 }
 
 .app-main.with-fixed-header {
-  padding-top: 76px;
-  min-height: calc(100vh - 76px);
-}
-
-.app-main.with-fixed-header.with-tags-view {
-  min-height: calc(100vh - 111px);
-  padding-top: 111px;
+  padding-top: calc(var(--header-height) + var(--app-space-base));
+  min-height: 100vh;
 }
 </style>
 <style lang="scss">

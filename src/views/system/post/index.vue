@@ -1,6 +1,6 @@
 <template>
   <div class="p-2 app-container system-post-page">
-    <el-row :gutter="20" class="content-grid">
+    <el-row :gutter="12" class="content-grid">
       <!-- 部门树 -->
       <tree-panel
         ref="treePanelRef"

@@ -48,6 +48,10 @@ defineExpose({
   overflow: hidden;
 }
 
+.with-fixed-header.with-tags-view .warm-flow-designer-page {
+  height: calc(100vh - 129px);
+}
+
 .warm-flow-designer-page__iframe {
   display: block;
   width: 100%;

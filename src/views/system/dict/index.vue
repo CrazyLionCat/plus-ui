@@ -1,6 +1,6 @@
 <template>
   <div class="p-2 app-container dict-page">
-    <el-row :gutter="16" class="dict-grid">
+    <el-row :gutter="12" class="dict-grid">
       <!-- 字典类型 -->
       <el-col :xs="24" :lg="12">
         <el-card shadow="hover" class="dict-card table-panel">
@@ -759,7 +759,7 @@ onMounted(() => {
 
 <style lang="scss" scoped>
 .dict-grid {
-  row-gap: 16px;
+  row-gap: var(--app-space-base);
 }
 
 .dict-card {

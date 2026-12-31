@@ -3,7 +3,7 @@
 .p-2 {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--app-space-base);
 }
 
 .app-main > .p-2 {
@@ -39,7 +39,7 @@
   }
 }
 
-@mixin content-stack($gap: 12px) {
+@mixin content-stack($gap: var(--app-space-base)) {
   .content-main {
     display: flex;
     flex-direction: column;
@@ -189,10 +189,14 @@
 
 @mixin tree-table-crud-page(
   $mobile-breakpoint: 900px,
-  $gap: 12px,
+  $gap: var(--app-space-base),
   $tree-padding-top: 6px,
   $background: rgba(53, 109, 255, 0.08)
 ) {
+  .content-grid {
+    row-gap: $gap;
+  }
+
   @include content-stack($gap);
   @include dept-tree-panel($tree-padding-top);
   @include collapsible-tree-layout($mobile-breakpoint);

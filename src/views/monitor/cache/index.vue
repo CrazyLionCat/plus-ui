@@ -232,7 +232,7 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .cache-grid {
-  row-gap: 12px;
+  row-gap: var(--app-space-base);
 }
 
 .cache-table {

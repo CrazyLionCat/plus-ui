@@ -372,7 +372,6 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 .profile-page {
   box-sizing: border-box;
-  padding: 12px;
   overflow: hidden;
 }
 .profile-layout {
@@ -556,9 +555,6 @@ onBeforeUnmount(() => {
   padding-bottom: 8px;
 }
 @media (max-width: 768px) {
-  .profile-page {
-    padding: 12px;
-  }
   .profile-nav {
     gap: 20px;
     padding: 0 18px;

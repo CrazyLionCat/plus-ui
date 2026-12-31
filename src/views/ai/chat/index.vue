@@ -73,6 +73,12 @@ onMounted(() => {
   background: var(--app-surface-bg);
 }
 
+@media (min-width: 769px) {
+  .with-fixed-header.with-tags-view .ai-chat-page {
+    height: calc(100vh - 129px);
+  }
+}
+
 @media (max-width: 768px) {
   .ai-chat-page {
     height: calc(100vh - 88px);

@@ -470,7 +470,7 @@ const handleCommand = (command: string) => {
 }
 
 .navbar {
-  min-height: 52px;
+  min-height: var(--app-navbar-height);
   overflow: hidden;
   position: relative;
   display: flex;
