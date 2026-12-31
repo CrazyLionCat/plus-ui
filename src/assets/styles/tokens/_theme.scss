@@ -42,6 +42,8 @@
   --app-surface-bg: #ffffff;
   --app-surface-border: #e5e7eb;
   --app-shell-bg: #f5f7fa;
+  // 固定 Header 顶部留白的遮挡色，默认跟随页面底色
+  --app-header-mask-bg: var(--app-shell-bg);
   --app-shell-spot-1: rgba(64, 158, 255, 0.08);
   --app-shell-spot-2: rgba(64, 158, 255, 0.04);
   --app-sidebar-border: #e5e7eb;

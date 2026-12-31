@@ -107,7 +107,8 @@ const setLayout = () => {
   position: relative;
   z-index: 9;
   padding: 12px 12px 0;
-  background: transparent;
+  // 遮住固定定位顶部留白，避免滚动内容透出；颜色由主题 token 统一控制
+  background: var(--app-header-mask-bg);
 }
 
 .layout-header-card {
